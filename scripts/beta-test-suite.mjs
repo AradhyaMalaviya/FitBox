@@ -111,10 +111,10 @@ await runTest("Anatomy", "Exercise Database: 50+ exercises with valid target, eq
 // ======================================================================
 // 4. ACTIVE WORKOUT TRACKER & PERSISTENCE
 // ======================================================================
-await runTest("Workout", "Workout Lifecycle: isHydrated lifecycle guard prevents refresh deletion race condition", () => {
+await runTest("Workout", "Workout Lifecycle: initial hydration restores active sessions before persistence", () => {
   const workoutCtx = fs.readFileSync(path.join(rootDir, "src/contexts/WorkoutContext.tsx"), "utf8");
-  assert(workoutCtx.includes("isHydrated"), "isHydrated ref lifecycle guard implemented");
-  assert(workoutCtx.includes("if (!isHydrated.current) return;"), "Persist effect guarded by hydration completion");
+  assert(workoutCtx.includes("useState<ActiveWorkout | null>(() =>"), "State is restored before the first render");
+  assert(workoutCtx.includes("parsed.id || crypto.randomUUID()"), "Older drafts receive a stable save ID when restored");
   assert(workoutCtx.includes("discardWorkout"), "discardWorkout exposed in context");
 });
 
@@ -135,8 +135,9 @@ await runTest("Workout", "Exercise Set Logging: numeric input clearing bug resol
 
 await runTest("Workout", "Workout Save Hook: profileId FK targeting and guest local history persistence", () => {
   const saveHook = fs.readFileSync(path.join(rootDir, "src/hooks/useWorkoutSave.ts"), "utf8");
-  assert(saveHook.includes("activeProfileId"), "Targeting profileId for workout_sessions FK");
-  assert(saveHook.includes("workout_sessions"), "Inserts to workout_sessions");
+  assert(saveHook.includes("p_profile_id: profileId"), "Workouts are assigned to the profile ID");
+  assert(saveHook.includes("save_completed_workout") && saveHook.includes("p_session_id: workout.id"),
+    "The atomic save RPC reuses the draft ID on every retry");
   assert(saveHook.includes("fitbox:guestWorkoutHistory"), "Persists guest workouts to localStorage fallback");
 });
 
@@ -163,10 +164,11 @@ await runTest("Nutrition", "Indian Food Database: 150+ items including oils, pro
 
 await runTest("Nutrition", "Nutrition Cloud Sync: Supabase profiles.preferences synchronization and malformed JSON recovery", () => {
   const questionnaire = fs.readFileSync(path.join(rootDir, "src/pages/NutritionQuestionnaire.tsx"), "utf8");
-  assert(questionnaire.includes("preferences:"), "Questionnaire persists nutrition data to Supabase profile preferences");
+  assert(questionnaire.includes("merge_my_profile_preferences"), "Questionnaire persists nutrition data through the profile RPC");
   
   const roadmap = fs.readFileSync(path.join(rootDir, "src/pages/NutritionRoadmap.tsx"), "utf8");
-  assert(roadmap.includes("Corrupted nutritionUserData"), "Roadmap safely handles corrupted localStorage");
+  assert(roadmap.includes('readProfileCache("nutrition", owner)'), "Roadmap reads account-scoped nutrition preferences");
+  assert(!roadmap.includes("nutritionUserData"), "The old ownerless nutrition cache cannot be read");
   assert(roadmap.includes("cloudNutrition"), "Roadmap hydrates from cloud nutrition preferences when local cache is empty");
 });
 

@@ -7,7 +7,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Clock, Utensils, Droplets, Pill, Download, ArrowRightLeft, IndianRupee } from "lucide-react";
 import {
   getFoodsByMealRole,
-  getFoodsByDietType,
   bulkingDayPlan,
   cuttingDayPlan,
   proteinSwaps,
@@ -20,134 +19,90 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
-interface UserData {
-  gender: string;
-  age: string;
-  weight: string;
-  height: string;
-  goal: string;
-  dietaryPreference: string;
-  activityLevel: string;
-}
+import {
+  hasNutritionProfile, newerPreference, readLegacyOnboarding, readProfileCache,
+  writeProfileCache, type NutritionProfile,
+} from "@/lib/nutritionPreferences";
+import { createAllergenFilter } from "@/lib/foodAllergens";
+
+type CloudPreferences = Partial<UserPreferencePayload> & {
+  nutrition?: NutritionProfile;
+  nutritionUpdatedAt?: string;
+  onboardingUpdatedAt?: string;
+};
 
 const NutritionRoadmap = () => {
   const [searchParams] = useSearchParams();
   const planType = searchParams.get("type") || "workout";
-  const [userData, setUserData] = useState<UserData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [calories, setCalories] = useState(0);
-  const [macros, setMacros] = useState({ protein: 0, carbs: 0, fats: 0 });
-
-  const { user } = useAuth();
+  const { user, session } = useAuth();
+  const owner = user?.isGuest ? "guest" : session?.user.id === user?.authUserId ? user?.authUserId : undefined;
+  const legacyOwner = user?.id;
+  const [profileData, setProfileData] = useState<{
+    owner: string;
+    nutrition: NutritionProfile | null;
+    onboarding: UserPreferencePayload | null;
+  } | null>(null);
 
   useEffect(() => {
+    if (!owner) return;
     let isMounted = true;
 
     const loadData = async () => {
-      const stored = localStorage.getItem("nutritionUserData");
-      const onboardingStored = localStorage.getItem("fitbox:onboarding");
-      let onboardingData: UserPreferencePayload | null = null;
-      if (onboardingStored) {
+      const local = readProfileCache("nutrition", owner);
+      const localOnboarding = readProfileCache("onboarding", owner) ?? readLegacyOnboarding(legacyOwner);
+      let prefs: CloudPreferences | null = null;
+      if (owner !== "guest") {
         try {
-          onboardingData = JSON.parse(onboardingStored);
-        } catch (e) {
-          console.warn("Failed to parse onboarding data:", e);
+          const { data, error } = await supabase.from("profiles").select("preferences")
+            .eq("auth_user_id", owner).maybeSingle();
+          if (error) console.warn("Could not load nutrition preferences:", error.message);
+          prefs = data?.preferences as CloudPreferences | null;
+        } catch (error) {
+          console.warn("Could not load nutrition preferences:", error);
         }
       }
-
-      let data: UserData | null = null;
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          if (parsed && typeof parsed === 'object' && parsed.weight && parsed.height) {
-            data = parsed as UserData;
-          } else {
-            console.warn('Malformed nutritionUserData, discarding');
-            localStorage.removeItem('nutritionUserData');
-          }
-        } catch (parseErr) {
-          console.warn('Corrupted nutritionUserData, discarding:', parseErr);
-          localStorage.removeItem('nutritionUserData');
-        }
-      }
-
-      // If user is authenticated, check cloud profile preferences for canonical nutrition data
-      if (user && !user.isGuest) {
-        try {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("preferences")
-            .eq("auth_user_id", user.authUserId)
-            .maybeSingle();
-
-          const prefs = profile?.preferences as Record<string, unknown> | null;
-          const cloudNutrition = prefs?.nutrition as UserData | undefined;
-
-          if (cloudNutrition && cloudNutrition.weight && cloudNutrition.height) {
-            if (!data) {
-              data = cloudNutrition;
-              try {
-                localStorage.setItem("nutritionUserData", JSON.stringify(cloudNutrition));
-              } catch (storageErr) {
-                console.warn("Failed to write to localStorage:", storageErr);
-              }
-            }
-          } else if (data) {
-            // Local data exists but cloud does not: sync local to cloud
-            await supabase
-              .from("profiles")
-              .update({
-                preferences: {
-                  ...(prefs || {}),
-                  nutrition: data,
-                  nutritionUpdatedAt: new Date().toISOString(),
-                }
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              } as any)
-              .eq("auth_user_id", user.authUserId);
-          }
-        } catch (cloudErr) {
-          console.warn("Failed to synchronize cloud nutrition data:", cloudErr);
-        }
-      }
-
       if (!isMounted) return;
 
-      if (data) {
-        if (!data.dietaryPreference && onboardingData?.diet?.type) {
-          data.dietaryPreference = onboardingData.diet.type;
-        }
-        setUserData(data);
-        calculateNutrition(data, onboardingData);
-      } else if (onboardingData) {
-        // Fallback: derive initial nutrition profile from onboarding preferences
-        const fallbackGoal = onboardingData.inspiration?.tags?.some((t: string) => t.includes('shredded') || t.includes('cut')) 
-          ? 'cutting' 
-          : (onboardingData.inspiration?.tags?.some((t: string) => t.includes('bulk')) ? 'bulk' : 'recomp');
-
-        const derivedUserData: UserData = {
-          gender: 'male',
-          age: '25',
-          height: '175',
-          weight: '70',
-          goal: fallbackGoal,
-          dietaryPreference: onboardingData.diet?.type || 'omnivore',
-          activityLevel: 'moderate',
-        };
-        setUserData(derivedUserData);
-        calculateNutrition(derivedUserData, onboardingData);
+      const cloudNutrition = hasNutritionProfile(prefs?.nutrition) ? prefs.nutrition : null;
+      const nutrition = newerPreference(
+        hasNutritionProfile(local?.data) ? local.data : null,
+        local?.updatedAt, cloudNutrition, prefs?.nutritionUpdatedAt,
+      );
+      if (cloudNutrition && nutrition === cloudNutrition) {
+        writeProfileCache("nutrition", owner, { data: cloudNutrition, updatedAt: prefs?.nutritionUpdatedAt ?? "" });
       }
-      setIsLoading(false);
+
+      const cloudOnboarding = prefs?.diet && prefs?.meals ? prefs as UserPreferencePayload : null;
+      const onboarding = newerPreference(localOnboarding, localOnboarding?.createdAt, cloudOnboarding,
+        prefs?.onboardingUpdatedAt ?? cloudOnboarding?.createdAt);
+      if (onboarding) writeProfileCache("onboarding", owner, onboarding);
+
+      setProfileData({ owner, nutrition, onboarding });
     };
+    void loadData();
+    return () => { isMounted = false; };
+  }, [owner, legacyOwner]);
 
-    loadData();
-
-    return () => {
-      isMounted = false;
+  const onboardingData = profileData?.owner === owner ? profileData?.onboarding : null;
+  let userData = profileData?.owner === owner ? profileData?.nutrition : null;
+  if (!userData && onboardingData) {
+    const tags = onboardingData.inspiration?.tags ?? [];
+    userData = {
+      gender: "male",
+      age: "25",
+      height: "175",
+      weight: "70",
+      goal: tags.some(tag => tag.includes("shredded") || tag.includes("cut"))
+        ? "cutting"
+        : tags.some(tag => tag.includes("bulk")) ? "bulk" : "recomp",
+      dietaryPreference: onboardingData.diet?.type ?? "omnivore",
+      activityLevel: "moderate",
     };
-  }, [user]);
+  }
 
-  const calculateNutrition = (data: UserData, onboardingData?: UserPreferencePayload | null) => {
+  const allergens = createAllergenFilter(onboardingData?.meals?.avoidAllergens ? onboardingData.meals.allergies : []);
+
+  const calculateNutrition = (data: NutritionProfile) => {
     const parsedWeight = parseFloat(data.weight);
     const weight = isNaN(parsedWeight) || parsedWeight <= 0 ? 70 : parsedWeight;
     const parsedHeight = parseFloat(data.height);
@@ -176,18 +131,17 @@ const NutritionRoadmap = () => {
       // recomp preserves TDEE maintenance
     }
 
-    setCalories(Math.round(tdee));
-
     const protein = Math.round(weight * 2.2);
     const fats = Math.round((tdee * 0.25) / 9);
     const carbs = Math.max(0, Math.round((tdee - (protein * 4) - (fats * 9)) / 4));
 
-    setMacros({ protein, carbs, fats });
+    return { calories: Math.round(tdee), macros: { protein, carbs, fats } };
   };
 
   const getDietType = (): DietType => {
-    if (userData?.dietaryPreference === "vegan") return "vegan";
-    if (userData?.dietaryPreference === "vegetarian" || userData?.dietaryPreference === "veg") return "veg";
+    const preference = userData?.dietaryPreference || onboardingData?.diet?.type;
+    if (preference === "vegan") return "vegan";
+    if (preference === "vegetarian" || preference === "veg") return "veg";
     return "non-veg";
   };
 
@@ -240,7 +194,8 @@ const NutritionRoadmap = () => {
 
   const getFilteredFoods = (role: string): FoodItem[] => {
     const dietType = getDietType();
-    const allFoodsForRole = getFoodsByMealRole(role as Parameters<typeof getFoodsByMealRole>[0]);
+    const allFoodsForRole = getFoodsByMealRole(role as Parameters<typeof getFoodsByMealRole>[0])
+      .filter(food => allergens.permits(food.name, food.hindiName, food.serving, food.notes, ...(food.tags ?? [])));
 
     if (dietType === "vegan") {
       return allFoodsForRole.filter(f => f.dietType === "vegan");
@@ -288,7 +243,7 @@ const NutritionRoadmap = () => {
     </div>
   );
 
-  if (isLoading) {
+  if (!profileData || profileData.owner !== owner) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-muted-foreground">Loading nutrition data...</div>
@@ -309,7 +264,10 @@ const NutritionRoadmap = () => {
     );
   }
 
-  const currentMealPlan = getPersonalizedDayPlan(userData.goal, getDietType());
+  const { calories, macros } = calculateNutrition(userData);
+  const currentMealPlan = getPersonalizedDayPlan(userData.goal, getDietType())
+    .filter(item => allergens.permits(item.foods));
+  const filteredSwaps = proteinSwaps.filter(swap => allergens.permits(swap.item1, swap.item2));
 
   const handleDownloadPDF = () => {
     window.print();
@@ -401,39 +359,43 @@ const NutritionRoadmap = () => {
                 📅 Sample {userData.goal === "bulk" || userData.goal === "lean-bulk" ? "Bulking" : "Cutting"} Day Plan
               </CardTitle>
               <CardDescription>
-                {userData.goal === "bulk" || userData.goal === "lean-bulk"
+                {allergens.active ? "Sample meals after filtering" : userData.goal === "bulk" || userData.goal === "lean-bulk"
                   ? "~2800-3000 kcal • ~175-185g protein"
                   : "~1600-1900 kcal • ~130-150g protein"}
               </CardDescription>
-              {getDietType() !== 'non-veg' && (
-                <div className="mt-2 text-sm text-amber-600 dark:text-amber-400 bg-amber-500/10 p-2 rounded">
-                  Note: This sample plan may contain non-vegetarian items. Please refer to the tabs below for filtered food recommendations tailored to your {userData.dietaryPreference} diet.
-                </div>
+              {allergens.active && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Foods that match your saved allergens are hidden. Check ingredient labels and preparation for your allergens.
+                </p>
               )}
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th className="text-left py-2 px-3">Meal</th>
-                      <th className="text-left py-2 px-3">Time</th>
-                      <th className="text-left py-2 px-3">Foods</th>
-                      <th className="text-left py-2 px-3">Protein</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {currentMealPlan.map((item, idx) => (
-                      <tr key={idx} className="border-b border-border/50 hover:bg-card/50">
-                        <td className="py-3 px-3 font-medium">{item.meal}</td>
-                        <td className="py-3 px-3 text-muted-foreground">{item.time}</td>
-                        <td className="py-3 px-3">{item.foods}</td>
-                        <td className="py-3 px-3 text-primary font-semibold">{item.protein}</td>
+              {currentMealPlan.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No sample meals match your saved allergen preferences.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border">
+                        <th className="text-left py-2 px-3">Meal</th>
+                        <th className="text-left py-2 px-3">Time</th>
+                        <th className="text-left py-2 px-3">Foods</th>
+                        <th className="text-left py-2 px-3">Protein</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {currentMealPlan.map((item, idx) => (
+                        <tr key={idx} className="border-b border-border/50 hover:bg-card/50">
+                          <td className="py-3 px-3 font-medium">{item.meal}</td>
+                          <td className="py-3 px-3 text-muted-foreground">{item.time}</td>
+                          <td className="py-3 px-3">{item.foods}</td>
+                          <td className="py-3 px-3 text-primary font-semibold">{item.protein}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -531,20 +493,20 @@ const NutritionRoadmap = () => {
                     <div>
                       <h4 className="font-semibold mb-2">Recommended Supplements</h4>
                       <ul className="space-y-2 text-muted-foreground">
-                        <li>• <strong>Whey/Plant Protein:</strong> 25-30g post-workout (₹40-100/serving)</li>
-                        <li>• <strong>Creatine Monohydrate:</strong> 5g daily (₹10-20/serving)</li>
-                        <li>• <strong>Fish Oil/Omega-3:</strong> 2-3g daily</li>
-                        <li>• <strong>Multivitamin:</strong> Once daily with meals</li>
-                        <li>• <strong>Vitamin D3:</strong> 2000-4000 IU daily</li>
+                        {allergens.permits("whey soy pea protein") && (<li>• <strong>Whey/Plant Protein:</strong> 25-30g post-workout (₹40-100/serving)</li>)}
+                        {allergens.permits("Creatine Monohydrate") && (<li>• <strong>Creatine Monohydrate:</strong> 5g daily (₹10-20/serving)</li>)}
+                        {allergens.permits("Fish Oil/Omega-3") && (<li>• <strong>Fish Oil/Omega-3:</strong> 2-3g daily</li>)}
+                        {allergens.permits("Multivitamin") && (<li>• <strong>Multivitamin:</strong> Once daily with meals</li>)}
+                        {allergens.permits("Vitamin D3") && (<li>• <strong>Vitamin D3:</strong> 2000-4000 IU daily</li>)}
                       </ul>
                     </div>
 
                     <div>
                       <h4 className="font-semibold mb-2">Desi Alternatives</h4>
                       <ul className="space-y-2 text-muted-foreground">
-                        <li>• <strong>Sattu:</strong> Natural pre-workout (₹6-15/serving)</li>
-                        <li>• <strong>Coconut Water:</strong> Post-workout hydration (₹20-50)</li>
-                        <li>• <strong>Buttermilk (Chaas):</strong> Rest day recovery (₹8-20)</li>
+                        {allergens.permits("Sattu") && (<li>• <strong>Sattu:</strong> Natural pre-workout (₹6-15/serving)</li>)}
+                        {allergens.permits("Coconut Water") && (<li>• <strong>Coconut Water:</strong> Post-workout hydration (₹20-50)</li>)}
+                        {allergens.permits("Buttermilk (Chaas)") && (<li>• <strong>Buttermilk (Chaas):</strong> Rest day recovery (₹8-20)</li>)}
                       </ul>
                     </div>
                   </CardContent>
@@ -564,7 +526,7 @@ const NutritionRoadmap = () => {
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-3">
-                      {proteinSwaps.map((swap, idx) => (
+                      {filteredSwaps.map((swap, idx) => (
                         <div key={idx} className="flex items-center gap-4 p-3 bg-card/50 rounded-lg border border-border/50">
                           <div className="flex-1 text-sm font-medium">{swap.item1}</div>
                           <ArrowRightLeft className="w-4 h-4 text-muted-foreground" />
@@ -666,7 +628,7 @@ const NutritionRoadmap = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
-                    {proteinSwaps.slice(0, 5).map((swap, idx) => (
+                    {filteredSwaps.slice(0, 5).map((swap, idx) => (
                       <div key={idx} className="flex items-center gap-4 p-3 bg-card/50 rounded-lg border border-border/50">
                         <div className="flex-1 text-sm font-medium">{swap.item1}</div>
                         <ArrowRightLeft className="w-4 h-4 text-muted-foreground" />

@@ -64,6 +64,58 @@ async function test(domain, description, fn) {
   }
 }
 
+const { createAllergenFilter } = jiti(path.resolve(rootDir, "src/lib/foodAllergens.ts"));
+const { newerPreference, readLegacyOnboarding, readProfileCache, writeProfileCache } =
+  jiti(path.resolve(rootDir, "src/lib/nutritionPreferences.ts"));
+
+await test("Nutrition", "Allergen filtering covers aliases, custom foods, and word boundaries", () => {
+  const filter = createAllergenFilter([" Peanuts ", "soy", "egg", "sesame", "coconut"]);
+  assert.equal(filter.permits("Banana and groundnut butter"), false);
+  assert.equal(filter.permits("Tofu bhurji"), false);
+  assert.equal(filter.permits("Anda curry"), false);
+  assert.equal(filter.permits("Til chutney"), false);
+  assert.equal(filter.permits("Coconut water"), false);
+  assert.equal(filter.permits("Moong cheela"), true);
+  assert.equal(createAllergenFilter(["pea"]).permits("Peanut butter"), true);
+  assert.equal(createAllergenFilter(["dairy"]).permits("Soy milk"), true);
+  assert.equal(createAllergenFilter(["peanut butter"]).permits("Banana with peanut butter"), false);
+  assert.equal(createAllergenFilter(["coconut milk"]).permits("Coconut milk curry"), false);
+  assert.equal(createAllergenFilter([]).permits("Peanut butter"), true);
+});
+
+await test("Onboarding", "Saving allergy preferences accepts an omitted calorie target", () => {
+  const { onboardingSchema } = jiti(path.resolve(rootDir, "src/lib/onboarding.ts"));
+  const result = onboardingSchema.parse({
+    userId: "guest",
+    inspiration: { images: ["/thor.jpg"], preset: "Thor", tags: ["bulky"], notes: "" },
+    diet: { type: "vegan", calorieTarget: null },
+    meals: { routine: "3", eatingWindow: null, allergies: ["peanuts"], avoidAllergens: true },
+    workout: { preferredTime: "flexible", timeRange: null },
+    createdAt: "2026-12-02T00:00:00Z",
+  });
+  assert.equal(result.diet.calorieTarget, null);
+  assert.deepEqual(result.meals.allergies, ["peanuts"]);
+});
+
+await test("Nutrition", "A second account cannot read the first account's local preferences", () => {
+  const nutrition = { data: { weight: "83" }, updatedAt: "2026-11-01T00:00:00Z" };
+  const onboarding = { userId: "profile-one", meals: { avoidAllergens: true, allergies: ["peanut"] } };
+  writeProfileCache("nutrition", "account-one", nutrition);
+  try {
+    localStorage.setItem("nutritionUserData", JSON.stringify(nutrition.data));
+    localStorage.setItem("fitbox:onboarding", JSON.stringify(onboarding));
+    assert.deepEqual(readProfileCache("nutrition", "account-one"), nutrition);
+    assert.equal(readProfileCache("nutrition", "account-two"), null);
+    assert.equal(readProfileCache("nutrition", "guest"), null);
+    assert.equal(readLegacyOnboarding("profile-two"), null);
+    assert.deepEqual(readLegacyOnboarding("profile-one"), onboarding);
+    assert.equal(newerPreference("local", nutrition.updatedAt, "cloud", "2026-11-02T00:00:00Z"), "cloud");
+    assert.equal(newerPreference("local", nutrition.updatedAt, "cloud", ""), "local");
+  } finally {
+    localStorage.clear();
+  }
+});
+
 // ======================================================================
 // 1. GYMBUDDY COMPATIBILITY & MATCHMAKING ALGORITHM
 // ======================================================================

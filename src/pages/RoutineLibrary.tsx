@@ -25,7 +25,7 @@ import { workoutRoutineService } from '@/lib/services/workoutRoutineService';
 
 export const RoutineLibrary: React.FC = () => {
   const navigate = useNavigate();
-  const { startWorkout, addExercise } = useWorkout();
+  const { launchPlannedWorkout } = useWorkout();
   const { toast } = useToast();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -97,17 +97,7 @@ export const RoutineLibrary: React.FC = () => {
 
   const handleStartDayWorkout = (day: RoutineDay) => {
     if (day.isRest || day.exercises.length === 0) return;
-    startWorkout(day.title);
-    day.exercises.forEach((ex) => {
-      addExercise(ex.name, ex.id);
-    });
-
-    toast({
-      title: 'Workout session launched! 🚀',
-      description: `Loaded "${day.title}" with ${day.exercises.length} exercises into active tracker.`,
-    });
-
-    navigate('/workout/active');
+    launchPlannedWorkout(day.title, day.exercises);
   };
 
   return (

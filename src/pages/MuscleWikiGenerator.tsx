@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
+import { useLocation, useSearchParams, Link } from 'react-router-dom';
 import { Header } from '@/components/Header';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -382,10 +382,9 @@ const SPLIT_TEMPLATES: SplitTemplate[] = [
 ];
 
 export const MuscleWikiGenerator: React.FC = () => {
-  const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { startWorkout, addExercise } = useWorkout();
+  const { launchPlannedWorkout } = useWorkout();
   const { toast } = useToast();
 
   // Mode: 'generator' (instant single routine) | 'split' (7-day split planner) | 'builder' (manual builder)
@@ -491,19 +490,16 @@ export const MuscleWikiGenerator: React.FC = () => {
     return stack;
   }, [selectedMuscles, selectedEquipmentPreset, targetDuration, difficulty]);
 
+  const currentGoalConfig = TRAINING_GOALS.find((g) => g.id === selectedGoal) || TRAINING_GOALS[0];
+
   const handleStartGeneratedWorkout = () => {
     if (generatedStack.length === 0) return;
     const routineTitle = `${selectedMuscles.join(' & ')} Blast`;
-    startWorkout(routineTitle);
-
-    generatedStack.forEach((ex) => {
-      addExercise(ex.name, ex.id);
-    });
-
-    navigate('/workout/active');
+    const sets = Number.parseInt(currentGoalConfig.sets, 10);
+    launchPlannedWorkout(routineTitle, generatedStack.map(({ id, name }) => ({
+      id, name, sets, reps: currentGoalConfig.reps,
+    })));
   };
-
-  const currentGoalConfig = TRAINING_GOALS.find((g) => g.id === selectedGoal) || TRAINING_GOALS[0];
 
   // ==========================================
   // WEEKLY SPLIT BUILDER STATE
@@ -604,11 +600,7 @@ export const MuscleWikiGenerator: React.FC = () => {
 
   const handleStartDayWorkout = (day: DayPlan) => {
     if (day.isRest || day.exercises.length === 0) return;
-    startWorkout(day.title || `${day.dayName} Session`);
-    day.exercises.forEach((ex) => {
-      addExercise(ex.name, ex.id);
-    });
-    navigate('/workout/active');
+    launchPlannedWorkout(day.title || `${day.dayName} Session`, day.exercises);
   };
 
   // ==========================================
@@ -728,15 +720,7 @@ export const MuscleWikiGenerator: React.FC = () => {
 
   const handleStartManualWorkout = () => {
     if (manualExercises.length === 0) return;
-    startWorkout(manualTitle);
-    manualExercises.forEach((ex) => {
-      addExercise(ex.name, ex.id);
-    });
-    toast({
-      title: 'Workout session launched! 🚀',
-      description: `Loaded "${manualTitle}" into active tracker.`,
-    });
-    navigate('/workout/active');
+    launchPlannedWorkout(manualTitle, manualExercises);
   };
 
   // Weekly Volume Calculations

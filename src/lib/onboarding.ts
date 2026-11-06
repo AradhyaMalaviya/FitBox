@@ -56,7 +56,7 @@ export const dietStepSchema = z.object({
   type: z.enum(["omnivore", "vegetarian", "vegan", "eggetarian", "pescatarian"]),
   calorieTarget: z
     .union([z.string(), z.number()])
-    .optional()
+    .nullish()
     .transform((val) => {
       if (val === undefined || val === null || val === "") return null;
       const num = typeof val === "number" ? val : Number(val);

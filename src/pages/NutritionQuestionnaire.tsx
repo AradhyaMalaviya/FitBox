@@ -9,24 +9,18 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-
-interface UserData {
-  gender: string;
-  age: string;
-  weight: string;
-  height: string;
-  goal: string;
-  dietaryPreference: string;
-  activityLevel: string;
-}
+import { useToast } from "@/hooks/use-toast";
+import { writeProfileCache, type NutritionProfile } from "@/lib/nutritionPreferences";
 
 const NutritionQuestionnaire = () => {
   const [searchParams] = useSearchParams();
   const planType = searchParams.get("type") || "workout";
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { toast } = useToast();
+  const [saving, setSaving] = useState(false);
 
-  const [userData, setUserData] = useState<UserData>({
+  const [userData, setUserData] = useState<NutritionProfile>({
     gender: "",
     age: "",
     weight: "",
@@ -38,40 +32,33 @@ const NutritionQuestionnaire = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // 1. Store data in localStorage cache for instant access
+    if (!user || saving) return;
+    setSaving(true);
+    const owner = user.isGuest ? "guest" : user.authUserId;
+    const updatedAt = new Date().toISOString();
+    const cached = writeProfileCache("nutrition", owner, { data: userData, updatedAt });
+
     try {
-      localStorage.setItem("nutritionUserData", JSON.stringify(userData));
-    } catch (storageErr) {
-      console.warn("Failed to write to localStorage:", storageErr);
-    }
-
-    // 2. Persist to Supabase profiles.preferences for cross-device cloud sync
-    if (user && !user.isGuest) {
-      try {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("preferences")
-          .eq("auth_user_id", user.authUserId)
-          .maybeSingle();
-
-        const currentPrefs = (profile?.preferences as Record<string, unknown>) || {};
-        await supabase
-          .from("profiles")
-          .update({
-            preferences: {
-              ...currentPrefs,
-              nutrition: userData,
-              nutritionUpdatedAt: new Date().toISOString(),
-            }
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any)
-          .eq("auth_user_id", user.authUserId);
-      } catch (cloudErr) {
-        console.warn("Failed to sync nutrition to cloud profile:", cloudErr);
+      let synced = false;
+      if (!user.isGuest) {
+        const { error } = await supabase.rpc("merge_my_profile_preferences", {
+          p_auth_user_id: user.authUserId,
+          p_patch: { nutrition: { ...userData }, nutritionUpdatedAt: updatedAt },
+        });
+        synced = !error;
+        if (error) console.warn("Failed to sync nutrition preferences:", error.message);
       }
+      if (!cached && !synced) {
+        toast({ title: "Could not save your nutrition plan", description: "Please try again.", variant: "destructive" });
+        return;
+      }
+      if (!user.isGuest && !synced) {
+        toast({ title: "Plan saved on this device", description: "Your account could not sync the new plan." });
+      }
+      navigate(`/nutrition/roadmap?type=${encodeURIComponent(planType)}`);
+    } finally {
+      setSaving(false);
     }
-
-    navigate(`/nutrition/roadmap?type=${planType}`);
   };
 
   const isFormValid = Object.values(userData).every(value => value !== "");
@@ -211,9 +198,9 @@ const NutritionQuestionnaire = () => {
                   type="submit" 
                   className="w-full" 
                   size="lg"
-                  disabled={!isFormValid}
+                  disabled={!isFormValid || saving}
                 >
-                  Generate My Nutrition Plan
+                  {saving ? "Saving…" : "Generate My Nutrition Plan"}
                 </Button>
               </form>
             </CardContent>

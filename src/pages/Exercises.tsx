@@ -176,7 +176,7 @@ const Exercises = () => {
               Back to Dashboard
             </Link>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Link to="/dashboard">
                 <Button variant="outline" size="sm" className="gap-1.5 text-xs">
                   <Compass className="w-3.5 h-3.5 text-primary" />

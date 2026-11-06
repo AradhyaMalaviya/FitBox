@@ -644,7 +644,7 @@ export function validateAndRepairWorkoutPlan(
       success: false,
       repaired: repairs.length > 0,
       repairs,
-      errors: validation.error.errors.map(e => `${e.path.join(".")}: ${e.message}`),
+      errors: validation.error.issues.map(e => `${e.path.join(".")}: ${e.message}`),
     };
   }
 
@@ -789,7 +789,7 @@ export function validateAndRepairNutritionPlan(
       success: false,
       repaired: repairs.length > 0,
       repairs,
-      errors: validation.error.errors.map(e => `${e.path.join(".")}: ${e.message}`),
+      errors: validation.error.issues.map(e => `${e.path.join(".")}: ${e.message}`),
     };
   }
 

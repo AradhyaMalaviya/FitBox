@@ -40,6 +40,9 @@ export const ExerciseLogCard = ({
         </div>
       </CardHeader>
       <CardContent className="pt-0">
+        {exercise.repTarget && (
+          <p className="mb-3 text-sm text-muted-foreground">Target {exercise.repTarget} per set</p>
+        )}
         {/* Header row */}
         <div className="grid grid-cols-[40px_1fr_1fr_50px_32px] gap-2 mb-2 px-1">
           <span className="text-xs font-medium text-muted-foreground text-center">SET</span>

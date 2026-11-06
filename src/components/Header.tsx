@@ -76,7 +76,7 @@ export const Header = () => {
               <span className="bg-gradient-to-r from-primary to-orange-400 bg-clip-text text-transparent">FitBox</span>
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1">
+            <nav className="hidden 2xl:flex items-center gap-1">
               {navLinks.map(({ label, path, icon: Icon }) => {
                 const isActive = location.pathname === path || (path !== '/dashboard' && location.pathname.startsWith(path));
                 return (
@@ -99,8 +99,8 @@ export const Header = () => {
           </div>
 
           {/* User Info & Actions */}
-          <div className="flex items-center gap-3">
-            <span className="hidden sm:inline text-sm font-medium text-foreground">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="hidden max-w-44 truncate sm:inline text-sm font-medium text-foreground">
               Welcome, <span className="text-primary">{user.username}</span>
               {user.isGuest && <span className="text-muted-foreground text-xs ml-1.5">(Guest)</span>}
             </span>
@@ -119,9 +119,10 @@ export const Header = () => {
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden"
+              className="2xl:hidden"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </Button>
@@ -130,7 +131,7 @@ export const Header = () => {
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-border/40 bg-background/95 px-4 py-3 space-y-2 animate-in slide-in-from-top-2">
+          <div className="2xl:hidden border-t border-border/40 bg-background/95 px-4 py-3 space-y-2 animate-in slide-in-from-top-2">
             <div className="pb-2 mb-2 border-b border-border/40 text-sm text-foreground">
               Signed in as <span className="font-semibold text-primary">{user.username}</span>
               {user.isGuest && <span className="text-muted-foreground text-xs ml-1">(Guest)</span>}

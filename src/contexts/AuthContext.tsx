@@ -195,7 +195,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         password,
       });
       if (!validation.success) {
-        return { success: false, error: validation.error.errors[0]?.message || 'Invalid registration details' };
+        return { success: false, error: validation.error.issues[0]?.message || 'Invalid registration details' };
       }
 
       // Sign up with Supabase Auth
@@ -278,7 +278,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // Validate inputs
       const validation = signInSchema.safeParse({ email: normalizedEmail, password });
       if (!validation.success) {
-        return { success: false, error: validation.error.errors[0]?.message || 'Invalid email or password' };
+        return { success: false, error: validation.error.issues[0]?.message || 'Invalid email or password' };
       }
 
       // Sign in with Supabase Auth

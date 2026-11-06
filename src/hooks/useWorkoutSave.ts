@@ -1,113 +1,65 @@
 import { useMutation } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { ActiveWorkout } from '@/contexts/WorkoutContext';
-
-interface SaveWorkoutResult {
-  sessionId: string;
-  exerciseCount: number;
-  setCount: number;
-  isGuest?: boolean;
-}
+import type { ActiveWorkout } from '@/contexts/WorkoutContext';
 
 export const useWorkoutSave = () => {
   const { user, profileId } = useAuth();
 
   return useMutation({
-    mutationFn: async (workout: ActiveWorkout): Promise<SaveWorkoutResult> => {
-      const activeProfileId = profileId || user?.profileId || user?.id;
-
-      if (!activeProfileId || activeProfileId === 'guest' || user?.isGuest) {
+    mutationFn: async (workout: ActiveWorkout) => {
+      if (user?.isGuest) {
         const guestSession = {
-          id: `guest-session-${Date.now()}`,
+          id: workout.id,
           name: workout.name,
           startedAt: workout.startedAt.toISOString(),
           endedAt: new Date().toISOString(),
           exercises: workout.exercises,
         };
         try {
-          const history = JSON.parse(localStorage.getItem('fitbox:guestWorkoutHistory') || '[]');
-          history.unshift(guestSession);
-          localStorage.setItem('fitbox:guestWorkoutHistory', JSON.stringify(history.slice(0, 20)));
-        } catch (e) {
-          console.warn('Failed to save guest workout history', e);
+          const key = 'fitbox:guestWorkoutHistory';
+          const history = JSON.parse(localStorage.getItem(key) || '[]');
+          const previous = Array.isArray(history) ? history : [];
+          const latest = [guestSession, ...previous.filter(session => session?.id !== workout.id)];
+          localStorage.setItem(key, JSON.stringify(latest.slice(0, 20)));
+        } catch {
+          throw new Error('Could not save to browser storage. Your workout is still open. Free some space and try again.');
         }
-        const totalSets = workout.exercises.reduce((acc, ex) => acc + ex.sets.filter(s => s.completed).length, 0);
         return {
           sessionId: guestSession.id,
           exerciseCount: workout.exercises.length,
-          setCount: totalSets,
+          setCount: workout.exercises.reduce((total, exercise) => total + exercise.sets.filter(set => set.completed).length, 0),
           isGuest: true,
         };
       }
 
-      // 1. Create the workout session using profileId (FK target for workout_sessions.user_id)
-      const { data: session, error: sessionError } = await supabase
-        .from('workout_sessions')
-        .insert({
-          user_id: activeProfileId,
-          name: workout.name,
-          started_at: workout.startedAt.toISOString(),
-          ended_at: new Date().toISOString(),
-          status: 'completed',
-        })
-        .select('id')
-        .single();
+      if (!profileId) throw new Error('Your workout profile is unavailable. Try signing in again.');
 
-      if (sessionError || !session) {
-        throw new Error(`Failed to create workout session: ${sessionError?.message}`);
-      }
-
-      // 2. Create workout logs for each exercise
-      const logsToInsert = workout.exercises.map((exercise, index) => ({
-        session_id: session.id,
-        exercise_name: exercise.exerciseName,
-        exercise_id: exercise.exerciseId || null,
-        order_index: index,
-      }));
-
-      const { data: logs, error: logsError } = await supabase
-        .from('workout_logs')
-        .insert(logsToInsert)
-        .select('id, order_index');
-
-      if (logsError || !logs) {
-        throw new Error(`Failed to create workout logs: ${logsError?.message}`);
-      }
-
-      // Map order_index to log_id
-      const logIdMap = new Map(logs.map(log => [log.order_index, log.id]));
-
-      // 3. Create workout sets for each log
-      const setsToInsert = workout.exercises.flatMap((exercise, exerciseIndex) => {
-        const logId = logIdMap.get(exerciseIndex);
-        if (!logId) return [];
-        
-        return exercise.sets
-          .filter(set => set.completed)
-          .map(set => ({
-            log_id: logId,
+      const { data, error } = await supabase.rpc('save_completed_workout', {
+        p_session_id: workout.id,
+        p_profile_id: profileId,
+        p_name: workout.name,
+        p_started_at: workout.startedAt.toISOString(),
+        p_exercises: workout.exercises.map(exercise => ({
+          exercise_name: exercise.exerciseName,
+          exercise_id: exercise.exerciseId ?? null,
+          sets: exercise.sets.filter(set => set.completed).map(set => ({
             set_number: set.setNumber,
             weight: set.weight,
             reps: set.reps,
-            completed: true,
-          }));
-      });
+          })),
+        })),
+      }).single();
 
-      if (setsToInsert.length > 0) {
-        const { error: setsError } = await supabase
-          .from('workout_sets')
-          .insert(setsToInsert);
-
-        if (setsError) {
-          throw new Error(`Failed to create workout sets: ${setsError.message}`);
-        }
+      if (error || !data) {
+        throw new Error(error?.message || 'Could not save your workout. Please try again.');
       }
 
       return {
-        sessionId: session.id,
-        exerciseCount: workout.exercises.length,
-        setCount: setsToInsert.length,
+        sessionId: data.session_id,
+        exerciseCount: data.exercise_count,
+        setCount: data.set_count,
+        isGuest: false,
       };
     },
   });

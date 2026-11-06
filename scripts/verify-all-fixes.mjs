@@ -110,7 +110,7 @@ test("Nutrition: cutting goal calorie reduction, negative carbs clamp, and vegan
   assert(roadmap.includes('if (data.goal === "cutting") tdee -= 500;'), "cutting goal subtracts 500 kcal");
   assert(roadmap.includes("Math.max(0, Math.round((tdee - (protein * 4) - (fats * 9)) / 4))"), "negative carbs guarded");
   assert(roadmap.includes("getPersonalizedDayPlan"), "getPersonalizedDayPlan implemented");
-  assert(roadmap.includes("fitbox:onboarding"), "onboarding preferences fallback supported");
+  assert(roadmap.includes('readProfileCache("onboarding", owner)'), "onboarding preferences fallback supported");
   assert(roadmap.includes("window.print()"), "PDF print functionality implemented");
 });
 
@@ -221,9 +221,9 @@ test("Mobile Adaptations: BottomTabBar, compact Header, safe area insets, and ro
 });
 
 // 17. Test Workout Hydration Race & Discard Flow
-test("Workout: isHydrated lifecycle guard, discardWorkout confirmation dialog, and numeric input editing", () => {
+test("Workout: initial storage hydration, discardWorkout confirmation dialog, and numeric input editing", () => {
   const workoutCtx = fs.readFileSync(path.join(rootDir, "src/contexts/WorkoutContext.tsx"), "utf8");
-  assert(workoutCtx.includes("isHydrated"), "WorkoutContext uses isHydrated lifecycle guard");
+  assert(workoutCtx.includes("useState<ActiveWorkout | null>(() =>"), "WorkoutContext restores storage before the initial persistence effect");
   assert(workoutCtx.includes("discardWorkout"), "WorkoutContext exposes discardWorkout");
 
   const workoutHeader = fs.readFileSync(path.join(rootDir, "src/components/workout/WorkoutHeader.tsx"), "utf8");
@@ -283,10 +283,10 @@ test("GymBuddy Notifications: authoritative previous streak tracking and idempot
 // 21. Test Nutrition Roadmap Cloud Sync & Crash Resilience
 test("Nutrition: robust malformed JSON recovery and cross-device Supabase preferences sync", () => {
   const questionnaire = fs.readFileSync(path.join(rootDir, "src/pages/NutritionQuestionnaire.tsx"), "utf8");
-  assert(questionnaire.includes("profiles") && questionnaire.includes("preferences"), "Questionnaire syncs nutrition data to profiles.preferences");
+  assert(questionnaire.includes("merge_my_profile_preferences"), "Questionnaire syncs nutrition preferences through the profile RPC");
 
   const roadmap = fs.readFileSync(path.join(rootDir, "src/pages/NutritionRoadmap.tsx"), "utf8");
-  assert(roadmap.includes("Corrupted nutritionUserData"), "Roadmap handles corrupted nutritionUserData safely");
+  assert(roadmap.includes('readProfileCache("nutrition", owner)'), "Roadmap reads only the current owner?s nutrition cache");
   assert(roadmap.includes("profiles") && roadmap.includes("preferences"), "Roadmap hydrates and syncs with cloud profile preferences");
 });
 

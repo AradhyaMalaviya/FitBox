@@ -65,14 +65,14 @@ const ActiveWorkout = () => {
   };
 
   const handleConfirmFinish = () => {
-    if (!activeWorkout) return;
+    if (!activeWorkout || isSaving) return;
 
     saveWorkout(activeWorkout, {
       onSuccess: (result) => {
         if (result.isGuest) {
           toast({
             title: '🎉 Workout Complete!',
-            description: `Saved locally! Create an account anytime to sync your workouts.`,
+            description: 'Saved locally on this device.',
           });
         } else {
           toast({
@@ -80,7 +80,7 @@ const ActiveWorkout = () => {
             description: `Saved ${result.exerciseCount} exercises with ${result.setCount} sets.`,
           });
         }
-        endWorkout();
+        endWorkout(activeWorkout.id);
         navigate('/dashboard');
       },
       onError: (error) => {
@@ -109,7 +109,7 @@ const ActiveWorkout = () => {
       />
 
       <ScrollArea className="flex-1">
-        <div className="container max-w-2xl mx-auto p-4 pb-24 space-y-4">
+        <fieldset disabled={isSaving} className="container min-w-0 max-w-2xl mx-auto p-4 pb-24 space-y-4">
           {activeWorkout.exercises.length === 0 ? (
             <div className="text-center py-16">
               <div className="mx-auto mb-4 p-4 rounded-full bg-muted/30 w-fit">
@@ -136,7 +136,7 @@ const ActiveWorkout = () => {
               />
             ))
           )}
-        </div>
+        </fieldset>
       </ScrollArea>
 
       {/* Floating Add Exercise Button */}
@@ -145,6 +145,7 @@ const ActiveWorkout = () => {
           <Button
             size="lg"
             onClick={() => setIsDrawerOpen(true)}
+            disabled={isSaving}
             className="gap-2 shadow-lg shadow-primary/25 rounded-full px-6"
           >
             <Plus className="w-5 h-5" />

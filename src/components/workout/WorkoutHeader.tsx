@@ -52,6 +52,7 @@ export const WorkoutHeader = ({ workoutName, elapsedSeconds, onFinish, onDiscard
                 variant="ghost" 
                 size="sm"
                 onClick={() => setShowDiscardDialog(true)}
+                disabled={isFinishing}
                 className="gap-1.5 text-muted-foreground hover:text-destructive"
               >
                 <Trash2 className="w-4 h-4" />
@@ -85,6 +86,7 @@ export const WorkoutHeader = ({ workoutName, elapsedSeconds, onFinish, onDiscard
               <AlertDialogCancel>Keep Working Out</AlertDialogCancel>
               <AlertDialogAction
                 onClick={onDiscard}
+                disabled={isFinishing}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
                 Discard Workout

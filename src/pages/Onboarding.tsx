@@ -9,7 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import type { Json } from "@/integrations/supabase/types";
+import { writeProfileCache } from "@/lib/nutritionPreferences";
 import {
   INSPIRATION_PRESETS,
   COMMON_ALLERGENS,
@@ -273,43 +274,20 @@ const Onboarding = () => {
 
       const validation = onboardingSchema.safeParse(payload);
       if (!validation.success) {
-        throw new Error(validation.error.errors[0]?.message || "Invalid onboarding preferences");
+        throw new Error(validation.error.issues[0]?.message || "Invalid onboarding preferences");
       }
 
-      // Always keep a local copy so the wizard result survives even if the
-      // user is a guest or the network write fails.
-      try {
-        localStorage.setItem("fitbox:onboarding", JSON.stringify(payload));
-      } catch (storageErr) {
-        console.warn("Could not persist preferences to localStorage:", storageErr);
-      }
+      const owner = user?.isGuest || !user ? "guest" : user.authUserId;
+      const cached = writeProfileCache("onboarding", owner, payload);
 
       if (user && !user.isGuest) {
-        // Logged-in user: persist to the profile row.
-        // First fetch existing preferences so we merge, not overwrite (preserves
-        // nutrition questionnaire data and other custom prefs).
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("preferences")
-          .eq("auth_user_id", user.authUserId)
-          .maybeSingle();
-
-        const currentPrefs = (profile?.preferences as Record<string, unknown>) || {};
-
-        const { error: updateError } = await supabase
-          .from("profiles")
-          .update({
-            preferences: {
-              ...currentPrefs,
-              ...payload,
-              onboardingUpdatedAt: new Date().toISOString(),
-            } as unknown as Database["public"]["Tables"]["profiles"]["Update"]["preferences"]
-          })
-          .eq("auth_user_id", user.authUserId);
-
-        if (updateError) {
-          throw new Error(updateError.message);
-        }
+        const { error: updateError } = await supabase.rpc("merge_my_profile_preferences", {
+          p_auth_user_id: user.authUserId,
+          p_patch: { ...payload, onboardingUpdatedAt: now } as unknown as Json,
+        });
+        if (updateError) throw new Error(updateError.message);
+      } else if (!cached) {
+        throw new Error("Could not save your preferences to browser storage. Please try again.");
       }
 
       setSubmitSuccess(

@@ -597,6 +597,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      save_completed_workout: {
+        Args: {
+          p_session_id: string
+          p_profile_id: string
+          p_name: string
+          p_started_at: string
+          p_exercises: Json
+        }
+        Returns: { session_id: string; exercise_count: number; set_count: number }[]
+      }
+      merge_my_profile_preferences: {
+        Args: { p_auth_user_id: string; p_patch: Json }
+        Returns: undefined
+      }
       get_gymbuddy_candidates: {
         Args: {
           p_limit?: number

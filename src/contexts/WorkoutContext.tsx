@@ -1,4 +1,10 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { toast } from '@/hooks/use-toast';
 
 export interface WorkoutSet {
   id: string;
@@ -12,23 +18,37 @@ export interface ExerciseLog {
   id: string;
   exerciseId?: string;
   exerciseName: string;
+  repTarget?: string;
   orderIndex: number;
   sets: WorkoutSet[];
 }
 
 export interface ActiveWorkout {
+  id: string;
   name: string;
   startedAt: Date;
   exercises: ExerciseLog[];
+}
+
+interface ExercisePrescription {
+  sets?: number;
+  reps?: number | string;
+  weight?: number;
+}
+
+interface PlannedExercise extends ExercisePrescription {
+  id: string;
+  name: string;
 }
 
 interface WorkoutContextType {
   activeWorkout: ActiveWorkout | null;
   elapsedSeconds: number;
   startWorkout: (name: string) => void;
-  endWorkout: () => void;
+  launchPlannedWorkout: (name: string, exercises: PlannedExercise[]) => void;
+  endWorkout: (id: string) => void;
   discardWorkout: () => void;
-  addExercise: (exerciseName: string, exerciseId?: string, prescription?: { sets?: number; reps?: number; weight?: number }) => void;
+  addExercise: (exerciseName: string, exerciseId?: string, prescription?: ExercisePrescription) => void;
   removeExercise: (exerciseLogId: string) => void;
   addSet: (exerciseLogId: string) => void;
   removeSet: (exerciseLogId: string, setId: string) => void;
@@ -40,49 +60,62 @@ const WorkoutContext = createContext<WorkoutContextType | undefined>(undefined);
 
 const generateId = () => Math.random().toString(36).substring(2, 15);
 
-export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeWorkout, setActiveWorkout] = useState<ActiveWorkout | null>(null);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const isHydrated = useRef(false);
+function createExerciseLog(
+  exerciseName: string,
+  exerciseId: string | undefined,
+  orderIndex: number,
+  { sets = 1, reps = 0, weight = 0 }: ExercisePrescription = {},
+): ExerciseLog {
+  const repTarget = typeof reps === 'string' ? reps.trim() : undefined;
+  const numericTarget = repTarget?.match(/^(\d+)(?:\s*[-–]\s*\d+)?(?:\s+reps?)?(?:\s*\/\s*(?:arm|leg|side))?$/i);
+  const initialReps = typeof reps === 'number' ? reps : Number(numericTarget?.[1] ?? 0);
+  const setCount = Number.isFinite(sets) ? Math.min(8, Math.max(1, Math.floor(sets))) : 1;
+  return {
+    id: generateId(),
+    exerciseId,
+    exerciseName,
+    repTarget,
+    orderIndex,
+    sets: Array.from({ length: setCount }, (_, index) => ({
+      id: generateId(),
+      setNumber: index + 1,
+      weight: Math.max(weight, 0),
+      reps: Math.max(initialReps, 0),
+      completed: false,
+    })),
+  };
+}
 
-  // Restore from localStorage on mount
-  useEffect(() => {
+export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const navigate = useNavigate();
+  const [activeWorkout, setActiveWorkout] = useState<ActiveWorkout | null>(() => {
     try {
       const saved = localStorage.getItem('fitbox:activeWorkout');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === 'object' && parsed.startedAt) {
-          parsed.startedAt = new Date(parsed.startedAt);
-          // Validate the parsed data has required fields
-          if (parsed.name && Array.isArray(parsed.exercises)) {
-            setActiveWorkout(parsed);
-          } else {
-            localStorage.removeItem('fitbox:activeWorkout');
-          }
-        } else {
-          localStorage.removeItem('fitbox:activeWorkout');
-        }
+      if (!saved) return null;
+      const parsed = JSON.parse(saved);
+      const startedAt = new Date(parsed.startedAt);
+      if (!parsed.name || !Array.isArray(parsed.exercises) || !Number.isFinite(startedAt.getTime())) {
+        return null;
       }
-    } catch (e) {
-      console.warn('Failed to restore workout:', e);
-      localStorage.removeItem('fitbox:activeWorkout');
-    } finally {
-      isHydrated.current = true;
+      return { ...parsed, startedAt, id: parsed.id || crypto.randomUUID() };
+    } catch (error) {
+      console.warn('Failed to restore workout:', error);
+      return null;
     }
-  }, []);
-
-  // Persist on change — only after hydration is complete
+  });
+  const [plannedWorkout, setPlannedWorkout] = useState<{ name: string; exercises: PlannedExercise[] } | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  // The state initializer restores storage before the persistence effect can run.
   useEffect(() => {
-    if (!isHydrated.current) return;
-    if (activeWorkout) {
-      try {
+    try {
+      if (activeWorkout) {
         localStorage.setItem('fitbox:activeWorkout', JSON.stringify(activeWorkout));
-      } catch (e) {
-        console.warn('Failed to persist workout:', e);
+      } else {
+        localStorage.removeItem('fitbox:activeWorkout');
       }
-    } else {
-      localStorage.removeItem('fitbox:activeWorkout');
+    } catch (error) {
+      console.warn('Failed to persist workout:', error);
     }
   }, [activeWorkout]);
 
@@ -112,45 +145,51 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [isWorkoutActive, workoutStartedAt]);
 
   const startWorkout = useCallback((name: string) => {
-    setActiveWorkout({
+    const workout = {
+      id: crypto.randomUUID(),
       name,
       startedAt: new Date(),
       exercises: [],
-    });
+    };
+    setActiveWorkout(current => current ?? workout);
   }, []);
 
-  const endWorkout = useCallback(() => {
-    setActiveWorkout(null);
-    setElapsedSeconds(0);
+  const openPlannedWorkout = (name: string, exercises: PlannedExercise[]) => {
+    setActiveWorkout({
+      id: crypto.randomUUID(),
+      name,
+      startedAt: new Date(),
+      exercises: exercises.map((exercise, index) => createExerciseLog(exercise.name, exercise.id, index, exercise)),
+    });
+    toast({ title: 'Workout session launched', description: `Loaded "${name}" into the tracker.` });
+    navigate('/workout/active');
+  };
+
+  const launchPlannedWorkout = (name: string, exercises: PlannedExercise[]) => {
+    if (activeWorkout) {
+      setPlannedWorkout({ name, exercises });
+    } else {
+      openPlannedWorkout(name, exercises);
+    }
+  };
+
+  const endWorkout = useCallback((id: string) => {
+    setActiveWorkout(current => current?.id === id ? null : current);
   }, []);
 
   const discardWorkout = useCallback(() => {
     setActiveWorkout(null);
     setElapsedSeconds(0);
-    localStorage.removeItem('fitbox:activeWorkout');
   }, []);
 
   const addExercise = useCallback((
     exerciseName: string,
     exerciseId?: string,
-    prescription: { sets?: number; reps?: number; weight?: number } = {},
+    prescription: ExercisePrescription = {},
   ) => {
     setActiveWorkout(prev => {
       if (!prev) return null;
-      const setCount = Math.min(Math.max(Math.floor(prescription.sets ?? 1), 1), 8);
-      const newExercise: ExerciseLog = {
-        id: generateId(),
-        exerciseId,
-        exerciseName,
-        orderIndex: prev.exercises.length,
-        sets: Array.from({ length: setCount }, (_, index) => ({
-          id: generateId(),
-          setNumber: index + 1,
-          weight: Math.max(prescription.weight ?? 0, 0),
-          reps: Math.max(prescription.reps ?? 0, 0),
-          completed: false,
-        })),
-      };
+      const newExercise = createExerciseLog(exerciseName, exerciseId, prev.exercises.length, prescription);
       return {
         ...prev,
         exercises: [...prev.exercises, newExercise],
@@ -241,6 +280,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       activeWorkout,
       elapsedSeconds,
       startWorkout,
+      launchPlannedWorkout,
       endWorkout,
       discardWorkout,
       addExercise,
@@ -251,6 +291,24 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       getCompletedSetsCount,
     }}>
       {children}
+      <AlertDialog open={plannedWorkout !== null} onOpenChange={open => { if (!open) setPlannedWorkout(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Replace your active workout?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Starting {plannedWorkout?.name} will discard your current session and any sets you have logged.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep current workout</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              if (plannedWorkout) openPlannedWorkout(plannedWorkout.name, plannedWorkout.exercises);
+            }}>
+              Replace workout
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </WorkoutContext.Provider>
   );
 };

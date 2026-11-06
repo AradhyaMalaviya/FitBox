@@ -25,7 +25,7 @@ import { workoutRoutineService } from '@/lib/services/workoutRoutineService';
 
 export const WorkoutLibrary: React.FC = () => {
   const navigate = useNavigate();
-  const { startWorkout, addExercise } = useWorkout();
+  const { launchPlannedWorkout } = useWorkout();
   const { toast } = useToast();
 
   const [libraryScope, setLibraryScope] = useState<'all' | 'curated' | 'custom' | 'favorites'>('all');
@@ -89,17 +89,7 @@ export const WorkoutLibrary: React.FC = () => {
   };
 
   const handleStartWorkout = (workout: WorkoutTemplate) => {
-    startWorkout(workout.title);
-    workout.exercises.forEach((ex) => {
-      addExercise(ex.name, ex.id);
-    });
-
-    toast({
-      title: 'Workout session launched! 🚀',
-      description: `Loaded "${workout.title}" with ${workout.exercises.length} exercises into active tracker.`,
-    });
-
-    navigate('/workout/active');
+    launchPlannedWorkout(workout.title, workout.exercises);
   };
 
   return (

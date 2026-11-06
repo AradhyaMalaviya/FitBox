@@ -1,171 +1,107 @@
 # FitBox
 
-**Train with direction. Eat with intention. Find your training people.**
+FitBox takes you from choosing an exercise to logging the last set. Pick a muscle on the anatomy map, start a workout with its sets and reps already filled in, and record what you lifted. Between sessions, you can plan meals around Indian staples or find a training partner through GymBuddy.
 
-FitBox is a mobile-friendly fitness and nutrition app that brings exercise discovery, workout planning and tracking, practical Indian nutrition guidance, and GymBuddy training-partner matching into one place. It combines a searchable exercise library and interactive anatomy tools with Supabase-backed accounts and social features, plus AI coaching and project help.
+**[Open FitBox](https://fitbox-cto.pages.dev/)** · [Watch the walkthrough (3m 04s)](artifacts/demo-video/complete-project-end-to-end-demonstration.mp4) · [Run locally](#run-locally) · [Explore the code](#explore-the-code)
 
-[Open the live app](https://fitbox-cto.pages.dev/) · [View the source](https://github.com/AradhyaMalaviya/FitBox) · [Deployment guide](CLOUDFLARE_PAGES_DEPLOYMENT.md)
+[![Animated preview of the FitBox walkthrough. Select the preview to open the full video.](artifacts/demo-video/demo-preview.gif)](artifacts/demo-video/complete-project-end-to-end-demonstration.mp4)
 
-![FitBox preview showing the interactive muscle map and GymBuddy experience](public/preview.png)
+## Try your first workout
 
-## What you can do
+1. Open the workout library, choose **Continue as Guest**, and enter a display name. [Workout library](https://fitbox-cto.pages.dev/workouts)
+2. Open a template and select **Start Workout**. The tracker opens with the exercises, sets, and target reps from that template.
+3. Enter your weight and reps, mark at least one set complete, then finish the session and select **Finish & Save**.
 
-- **Explore exercises:** browse and filter the catalog by muscle group, equipment, and difficulty; open exercise instructions, cues, and available video demonstrations.
-- **Find movements by need:** use guided catalog search with fitness-specific terms and synonyms, then open matching exercise details.
-- **Plan and log training:** build a workout, browse session templates and multi-day routines, and record sets in the active workout tracker.
-- **Use fitness tools:** view the interactive muscle map and use calculators for training and nutrition planning.
-- **Plan meals around your goals:** complete the nutrition questionnaire, review calorie and macro targets, and explore foods and meal ideas with Indian staples and vegetarian options.
-- **Ask the fitness coach:** chat with the streamed fitness assistant, use the local trainer for quick exercise and warm-up guidance, or choose a guided action to search exercises, estimate macros or a one-rep max, look up food nutrition, or add an exercise to your active workout.
-- **Find a GymBuddy:** create a training profile, discover compatible partners, match, message, and log shared sessions.
-- **Keep learning:** browse the stretch and mobility library, workout and routine libraries, and fitness articles.
-- **Get project help:** open the project-aware assistant for answers about FitBox routes, architecture, and repository documentation.
+Guest mode keeps the latest 20 saved workouts in that browser. Sign in to save completed workouts to your FitBox profile or use GymBuddy with other members.
 
-Guided exercise results are ranked using local catalog text matching and fitness-specific synonyms. The repository also includes a pgvector migration for exercise and food embeddings; this schema is separate from the current local guided-search implementation.
+## Explore FitBox
 
-## Technology
-
-| Area | Tools |
+| Area | What you can do |
 | --- | --- |
-| Web app | React 18, TypeScript, Vite 8 |
-| UI | Tailwind CSS, shadcn/ui, Radix UI, Lucide |
-| Routing and data | React Router 7, TanStack Query 5, React Context |
-| Forms and validation | React Hook Form, Zod |
-| Backend | Supabase Auth, PostgreSQL, Row Level Security, Realtime, Storage, Edge Functions |
-| AI services | Gemini 2.5 Flash Lite through the Lovable AI Gateway for fitness chat; Gemini API for the project assistant |
-| Hosting | Cloudflare Pages |
+| [Muscle map](https://fitbox-cto.pages.dev/dashboard) and [exercise library](https://fitbox-cto.pages.dev/exercises) | Select a muscle to find movements that train it. Filter by equipment, open the exercise instructions, and watch a demo where available. |
+| [Workouts](https://fitbox-cto.pages.dev/workouts) and [routines](https://fitbox-cto.pages.dev/routines) | Pick a single session or follow a multi-day program. The tracker keeps your active workout between page reloads. |
+| [Nutrition roadmap](https://fitbox-cto.pages.dev/nutrition/roadmap) | Set a goal and diet preference, review calorie and macro targets, and explore meals built around foods such as dal, paneer, and soya chunks. During onboarding, select **I want the plan to avoid my allergens** to filter suggestions using your saved allergies. |
+| [Training calculators](https://fitbox-cto.pages.dev/tools) | Estimate a one-rep max, daily calorie needs, macro targets, body fat, or the energy used in a workout. |
+| [GymBuddy](https://fitbox-cto.pages.dev/gymbuddy/discover) | Compare training goals, experience, workout splits, schedules, and location. Mutual matches can message and log shared sessions. |
+| [Stretches](https://fitbox-cto.pages.dev/stretches) and [articles](https://fitbox-cto.pages.dev/articles) | Look up a stretch for the muscles you trained or read about training and recovery. |
 
-## Get started
+The **fitness coach** can help find an exercise, estimate macros, or add a movement to your active workout. The **project assistant** answers questions about FitBox itself, including where a feature lives in the code.
 
-### Requirements
+## Run locally
 
-- Node.js **22.16.0** (the version is recorded in `.node-version` and `.nvmrc`)
-- npm
-- A Supabase project for the app's account and data features
+Use Node.js **22.16.0** (pinned in [.nvmrc](.nvmrc)), npm, and a Supabase project. For an existing checkout, start with `npm install` in the directory containing `package.json`.
 
-### Install and run
-
-```bash
+```sh
 git clone https://github.com/AradhyaMalaviya/FitBox.git
 cd FitBox
 npm install
-cp .env.example .env
 ```
 
-Set the two frontend values in `.env` using credentials from your Supabase project:
+Copy [.env.example](.env.example) to `.env` in the repository root. In PowerShell, use `Copy-Item .env.example .env`. In Bash, use `cp .env.example .env`. Fill in your project's two public client values.
 
 ```dotenv
-VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-or-anon-key
 ```
 
-Then start the development server:
+Start the app with `npm run dev`. Vite opens `http://localhost:5173` by default and prints the address it uses if that port is occupied. Both client values are required for development and production builds.
 
-```bash
-npm run dev
+### Set up a new Supabase project
+
+With the Supabase CLI installed, run the following from the repository root. Replace `YOUR_PROJECT_REF` with the reference for your own project. Review the pending migrations in the dry run before applying them.
+
+```sh
+supabase login
+supabase link --project-ref YOUR_PROJECT_REF
+supabase db push --dry-run
+supabase db push
 ```
 
-Vite serves the app at `http://localhost:5173`. Both frontend variables are required by the app and by the production build. `VITE_SUPABASE_URL` must use HTTPS except when pointing to localhost.
+The migrations create the database tables, access policies, and functions for features such as workout saves and GymBuddy. For the hosted assistants and trainer contact, configure the function environment and deploy the corresponding Edge Functions.
 
-### Configure Supabase features
+| Edge Function | Purpose | Server-side configuration |
+| --- | --- | --- |
+| `fitness-chat` | Streams fitness coaching through the Lovable AI Gateway | Set `LOVABLE_API_KEY` |
+| `project-assistant` | Answers repository questions through the Gemini API | Set `GEMINI_API_KEY` |
+| `get-trainer-contact` | Looks up trainer contact details for authorized requests | Uses the Supabase-provided URL, anon key, and service-role key |
 
-The browser app uses Supabase for sign-in and application data. To run the complete backend locally or deploy it to your own Supabase project:
+```sh
+supabase functions deploy fitness-chat
+supabase functions deploy project-assistant
+supabase functions deploy get-trainer-contact
+```
 
-1. Link the Supabase CLI to your project and apply the timestamped database migrations with `supabase db push`.
-2. Deploy the Edge Functions under `supabase/functions/` using the Supabase CLI.
-3. Configure the function secrets in the Supabase dashboard or with the CLI:
+Set provider keys in your Supabase project's Edge Function secrets. Vite embeds `VITE_` variables in the browser bundle. Keep provider and service-role keys on the server.
 
-   | Secret | Used by |
-   | --- | --- |
-   | `LOVABLE_API_KEY` | `fitness-chat` — streamed fitness coaching |
-   | `GEMINI_API_KEY` | `project-assistant` — project-aware help |
-   | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | `get-trainer-contact` |
+## Explore the code
 
-The optional `npm run upload:exercise-media` command also needs `VITE_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Keep service-role and AI provider keys in server-side secrets; never use a `VITE_` variable for a private key or commit `.env` values.
+FitBox is a React and TypeScript single-page app built with Vite. React Router handles navigation, TanStack Query manages server data, and Tailwind CSS and Radix UI power the interface. Supabase provides authentication, PostgreSQL, Realtime, Storage, and Edge Functions.
 
-See [Cloudflare Pages deployment](CLOUDFLARE_PAGES_DEPLOYMENT.md) for the production setup and backend details.
-
-## App routes
-
-Most product routes require a signed-in user. `/` and `/auth` are public; password recovery is available at `/reset-password`.
-
-| Route | Area |
+| If you're working on… | Start here |
 | --- | --- |
-| `/dashboard` | Personalized home and feature navigation |
-| `/onboarding` | Fitness and preference setup |
-| `/exercises` and `/exercise/:exerciseId` | Exercise catalog and detail pages |
-| `/generate-workout` | Workout creation flow |
-| `/workout/active` | Active session and set tracking |
-| `/nutrition`, `/nutrition/questionnaire`, `/nutrition/roadmap` | Nutrition planning |
-| `/tools` and `/tools/:toolTab` | Fitness calculators and anatomy tools |
-| `/generator` | Workout and training-split builder |
-| `/workouts` and `/routines` | Session templates and multi-day programs |
-| `/stretches` | Stretch and mobility catalog |
-| `/articles` and `/articles/:articleId` | Fitness reading library |
-| `/gymbuddy/setup` | Training-partner profile setup |
-| `/gymbuddy/discover` | Browse and match with training partners |
-| `/gymbuddy/matches` and `/gymbuddy/chat/:matchId` | Matches and messaging |
-| `/gymbuddy/settings` | GymBuddy preferences |
+| A screen or navigation | [Route definitions](src/App.tsx) · [Page components](src/pages/) |
+| Workout tracking and persistence | [Active workout state](src/contexts/WorkoutContext.tsx) · [Save logic](src/hooks/useWorkoutSave.ts) |
+| Exercise discovery or meal suggestions | [Built-in catalogs](src/data/) · [Search services](src/lib/services/) · [Allergen matching](src/lib/foodAllergens.ts) |
+| GymBuddy matching | [Compatibility scoring](src/lib/compatibilityScore.ts) · [GymBuddy data access](src/hooks/useGymBuddy.ts) |
+| Backend behavior | [Database migrations](supabase/migrations/) · [Edge Functions](supabase/functions/) · [Supabase client and types](src/integrations/supabase/) |
 
-## Project structure
+### Development commands
 
-```text
-src/
-  App.tsx                 Route tree, providers, and global assistant widgets
-  pages/                  Dashboard, exercise, workout, nutrition, tools, and social routes
-  components/             Shared UI, exercise views, chat, workout, and GymBuddy components
-  contexts/               Auth, workout, and GymBuddy notification state
-  data/                   Exercise, food, article, stretch, and workout catalogs
-  hooks/                  Reusable workout and GymBuddy behavior
-  lib/                    Auth, calculations, search, and application services
-  integrations/supabase/  Supabase client and generated database types
-supabase/
-  functions/              fitness-chat, project-assistant, get-trainer-contact
-  migrations/             Ordered PostgreSQL schema and policy changes
-scripts/                  Knowledge builder, media uploader, audits, and test suites
-public/                   App icons, exercise media, and preview image
-```
-
-`src/data/projectKnowledge.ts` is generated from project documentation, routes, configuration, and the source tree. After changing project docs, refresh it with `npm run build:knowledge`; do not edit the generated file by hand.
-
-## Useful commands
-
-| Command | Purpose |
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | Start the Vite development server |
-| `npm run build` | Type-check and create the production bundle in `dist/` |
-| `npm run build:dev` | Build with Vite's development mode |
-| `npm run preview` | Serve the production bundle locally |
-| `npm run lint` | Run ESLint |
-| `npm test` | Run the fixes and integrity suite |
-| `npm run test:beta` | Run the beta suite |
-| `npm run test:deep` | Run the deeper runtime and data audit suite |
-| `npm run test:ai` | Run the AI and guided-workflow suite |
-| `npm run test:all` | Run all four Node-based test suites |
-| `npm run build:knowledge` | Regenerate project-assistant context |
-| `npm run upload:exercise-media` | Upload exercise media to Supabase Storage |
-| `npm run deploy:pages` | Build and deploy to Cloudflare Pages with Wrangler |
-
-### Browser automation
-
-The Microsoft Playwright CLI is available as a local development dependency:
-
-```bash
-npm run playwright:cli -- --help
-npm run playwright:cli -- open http://localhost:5173
-```
-
-VS Code can also launch the Playwright MCP server from `.vscode/mcp.json` when the server is enabled in the MCP picker.
+| `npm run lint` | Checks the source with ESLint. |
+| `npm run test:all` | Runs all four suites covering fixes, beta workflows, deeper runtime checks, and AI tools. |
+| `npm run build` | Type-checks the app and writes the production bundle to `dist/`. |
+| `npm run preview` | Serves the production bundle locally after a build. |
+| `npm run build:knowledge` | Refreshes the project assistant's bundled context after documentation or route changes. |
+| `npm run upload:exercise-media` | Uploads exercise assets to Supabase Storage using a server-side service-role key. |
 
 ## Deployment
 
-The canonical production app is hosted on [Cloudflare Pages](https://fitbox-cto.pages.dev/). The project deploys the Vite output from `dist/`; the Cloudflare build requires the same two `VITE_SUPABASE_*` variables used locally. AI and trainer-contact functionality also requires the corresponding Supabase Edge Functions and server-side secrets.
+The live app runs on Cloudflare Pages under the project name `fitbox`. From an authenticated maintainer checkout on `main`, `npm run deploy:pages` builds the frontend and uploads `dist/` with Wrangler. Database migrations and Edge Functions are deployed separately to Supabase. [Cloudflare Pages guide](CLOUDFLARE_PAGES_DEPLOYMENT.md) · [Vercel setup guide](VERCEL_DEPLOYMENT.md)
 
-For dashboard settings, CLI deployment, migrations, and troubleshooting, see [CLOUDFLARE_PAGES_DEPLOYMENT.md](CLOUDFLARE_PAGES_DEPLOYMENT.md).
+## Maintainer and license
 
-## Maintainer
-
-**Aaradhya Malaviya** · [GitHub](https://github.com/AradhyaMalaviya) · [LinkedIn](https://linkedin.com/in/aaradhyamalaviya)
-
-## License
+FitBox is maintained by **Aaradhya Malaviya**. [GitHub](https://github.com/AradhyaMalaviya) · [LinkedIn](https://www.linkedin.com/in/aaradhyamalaviya/)
 
 Proprietary. Copyright © 2026 Aaradhya Malaviya. All rights reserved.
