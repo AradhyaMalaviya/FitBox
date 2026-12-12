@@ -2,9 +2,9 @@
 
 FitBox takes you from choosing an exercise to logging the last set. Pick a muscle on the anatomy map, start a workout with its sets and reps already filled in, and record what you lifted. Between sessions, you can plan meals around Indian staples or find a training partner through GymBuddy.
 
-**[Open FitBox](https://fitbox-cto.pages.dev/)** · [Watch the walkthrough (3m 04s)](artifacts/demo-video/complete-project-end-to-end-demonstration.mp4) · [Run locally](#run-locally) · [Explore the code](#explore-the-code)
+**[Open FitBox](https://fitbox-cto.pages.dev/)** · [Watch the FitBox walkthrough (1m 45s · 1080p · 30 fps)](artifacts/demo-video/fitbox-walkthrough-1080p.mp4) · [Run locally](#run-locally) · [Explore the code](#explore-the-code)
 
-[![Animated preview of the FitBox walkthrough. Select the preview to open the full video.](artifacts/demo-video/demo-preview.gif)](artifacts/demo-video/complete-project-end-to-end-demonstration.mp4)
+[![Watch a chest workout in FitBox, from selecting a muscle to logging a set.](artifacts/demo-video/fitbox-chest-day-preview.gif)](artifacts/demo-video/fitbox-walkthrough-1080p.mp4)
 
 ## Try your first workout
 
