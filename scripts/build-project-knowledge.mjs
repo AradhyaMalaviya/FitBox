@@ -1,128 +1,67 @@
-// Builds a curated, secret-free knowledge pack for the project-assistant chatbot.
-// Usage: node scripts/build-project-knowledge.mjs
-// Output: src/data/projectKnowledge.ts (exports PROJECT_KNOWLEDGE + PROJECT_KNOWLEDGE_META)
-// Never reads .env files or secrets — only docs, routes, and structural summaries.
-
-import { readFile, writeFile, readdir, stat } from "node:fs/promises";
-import path from "node:path";
+// Generate only reviewed, public product information. No repository dump, logs or account data.
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import createJiti from "jiti";
+const root = new URL("../", import.meta.url);
+const jiti = createJiti(import.meta.url, { alias: { "@": fileURLToPath(new URL("src", root)) } });
+const { exercises } = jiti("@/data/exercises");
+const { allFoods } = jiti("@/data/indianFoodDatabase");
+const { WORKOUT_TEMPLATES, ROUTINE_PROGRAMS } = jiti("@/data/workoutTemplates");
+const { FITNESS_ARTICLES } = jiti("@/data/fitnessArticles");
+const { stretches } = jiti("@/data/stretches");
+const { sensitiveText } = jiti("../supabase/functions/_shared/chatPrivacy.ts");
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, "..");
-const OUT = path.join(ROOT, "src", "data", "projectKnowledge.ts");
-
-const MAX_PER_FILE = 6000;
-const MAX_TOTAL = 30000;
-
-const readCapped = async (rel, cap = MAX_PER_FILE) => {
-  try {
-    const full = path.join(ROOT, rel);
-    const content = await readFile(full, "utf8");
-    const capped = content.length > cap ? content.slice(0, cap) + `\n…(truncated ${content.length - cap} chars)` : content;
-    return { rel, content: capped, fullLength: content.length, missing: false };
-  } catch {
-    return { rel, content: "(missing)", fullLength: 0, missing: true };
-  }
+const pages = {
+  "/dashboard": "Choose a muscle on the front or back of the body map and narrow exercises by equipment.",
+  "/auth": "Use Sign In, Sign Up or Continue as Guest. Sign Up asks for email, full name, username and password. Confirm by email if prompted. Guests can come here to join.",
+  "/reset-password": "Choose Forgot password? on Sign In, enter your email and open the latest emailed link. Enter the new password twice on the reset screen. Never paste the link into chat.",
+  "/onboarding": "Choose your goal, diet, allergies, meals and training time. The dashboard has Start onboarding.",
+  "/exercises": "Browse exercises by muscle or equipment. Open a movement for its form instructions and available videos.",
+  "/workouts": "Choose a single workout template and select Start Workout to load exercises, sets and reps.",
+  "/routines": "Choose a multi-day routine. Review the schedule and select a training day.",
+  "/generate-workout": "Choose your level and body parts to build a workout from the exercise library.",
+  "/generator": "Use the workout generator to plan a training split around your schedule.",
+  "/workout/active": "Start a workout, add exercises, record weight and reps, mark sets complete, then choose Finish and Finish & Save. An unfinished session stays in this browser for its owner. Guest history keeps up to 20 completed workouts locally. Sign in to save new workouts to your profile.",
+  "/nutrition": "Explore meal planning and Indian foods. Use the questionnaire to set goals and the roadmap to review your plan.",
+  "/nutrition/questionnaire": "Enter your goals, activity and dietary preferences for a meal plan.",
+  "/nutrition/roadmap": "Review calorie and macro estimates, food choices and alternatives. Save allergies in onboarding and opt in to allergen filtering.",
+  "/tools": "Use the calculators for one-rep max, calories, macros, body fat and workout calorie burn.",
+  "/stretches": "Browse stretches by muscle and review instructions and hold times.",
+  "/articles": "Read training, form, recovery and nutrition articles.",
+  "/gymbuddy/setup": "Sign in and create your GymBuddy profile with your gym area, goals, experience, split and training times.",
+  "/gymbuddy/discover": "Search by name or area. Filter by goal, experience, workout split or time. Save a profile for later, Skip or Connect. Members match when both choose Connect. Guests see fictional partners and local demo matches.",
+  "/gymbuddy/matches": "Open a match to chat or log a shared session. In chat choose Plan workout, enter a workout, meeting place and future date and time, then Add to message. Edit the draft and send it yourself. Demo messages stay on your device.",
+  "/gymbuddy/settings": "Choose discoverability and profile visibility, then Save Changes. Delete Profile removes the GymBuddy profile while keeping the FitBox account.",
 };
-
-const listFiles = async (relDir, depth = 0, maxDepth = 3) => {
-  const out = [];
-  if (depth > maxDepth) return out;
-  let entries = [];
-  try {
-    entries = await readdir(path.join(ROOT, relDir));
-  } catch {
-    return out;
-  }
-  for (const name of entries.sort()) {
-    // Skip noise / secrets / build output
-    if (["node_modules", "dist", "dist-ssr", ".git", ".hermes", "supabase/.temp"].some((s) => `${relDir}/${name}`.includes(s))) continue;
-    if (name.startsWith(".env")) continue;
-    if (name === ".hermes") continue;
-    const rel = `${relDir}/${name}`.replace(/^\.\//, "");
-    let st;
-    try {
-      st = await stat(path.join(ROOT, rel));
-    } catch {
-      continue;
-    }
-    if (st.isDirectory()) {
-      out.push(`${"  ".repeat(depth)}${name}/`);
-      out.push(...(await listFiles(rel, depth + 1, maxDepth)));
-    } else {
-      out.push(`${"  ".repeat(depth)}${name}`);
-    }
-    if (out.length > 400) break;
-  }
-  return out;
+const app = await readFile(new URL("src/App.tsx", root), "utf8");
+for (const path of Object.keys(pages)) {
+  if (!app.includes('path="' + path + '"')) throw new Error("Stale help route " + path);
+}
+const guide = [
+  "FitBox is a React and TypeScript fitness app for exercise discovery, workout tracking, Indian meal planning and training partners. It uses Supabase and Cloudflare Pages.",
+  "Project Assistant answers product questions. Cloud Coach offers live AI to signed-in members. Guests get local help. Local Trainer works on the device. In either fitness tab, Add bench 3x10 updates the tracker. Chat cannot replace, delete or finish a workout.",
+  "Public code pointers: src/App.tsx handles navigation, src/pages/Auth.tsx provides sign-in, src/contexts/WorkoutContext.tsx tracks workouts, src/lib/gymBuddyDiscovery.ts handles search and filtering, src/components/gymbuddy/GymBuddyFilters.tsx provides controls and src/lib/compatibilityScore.ts scores goals (30), experience (20), split (20), time (20), location (10).",
+  ...Object.entries(pages).map(([route,help]) => route + " " + help),
+  "Workouts: " + WORKOUT_TEMPLATES.map(t => t.title).join(", "),
+  "Routines: " + ROUTINE_PROGRAMS.map(t => t.title).join(", "),
+  "Articles: " + FITNESS_ARTICLES.map(a => a.title).join(", "),
+  "Stretches: " + stretches.map(s => s.name).join(", "),
+  "Foods: " + allFoods.map(f => f.name).join(", "),
+  "Exercises (name, muscle, equipment, difficulty):",
+  ...exercises.map(e => [e.name, e.muscleGroup, e.equipment, e.difficulty].join(" | ")),
+].join("\n");
+if (sensitiveText(guide) || guide.length > 30000) throw new Error("Review the public guide before release");
+const header = "// Generated by npm run build:knowledge. Public FitBox content only.\n";
+const outputs = {
+  "src/data/projectKnowledge.ts": header + "export const publicPages = " + JSON.stringify(pages, null, 2) + " as const;\n"
+    + "export const catalogCounts = " + JSON.stringify({exercises: exercises.length, foods: allFoods.length, stretches: stretches.length,
+      workouts: WORKOUT_TEMPLATES.length, routines: ROUTINE_PROGRAMS.length, articles: FITNESS_ARTICLES.length}, null, 2) + " as const;\n",
+  "supabase/functions/_shared/publicGuide.ts": header + "export const publicGuide = " + JSON.stringify(guide) + ";\n",
 };
-
-const extractRoutes = (appTsx) => {
-  // Match both direct and wrapper-wrapped route patterns
-  const matches = [...appTsx.matchAll(/<Route\s+path="([^"]+)"\s+element=\{<(?:(?:Public|Protected)Route>\s*<)?(\w+)/g)];
-  if (!matches.length) return "(could not parse routes)";
-  return matches.map((m) => `${m[1]} -> ${m[2]}`).join("\n");
-};
-
-const main = async () => {
-  const docs = [
-    await readCapped("README.md", 4000),
-    await readCapped("FitBox_PRD.md", 5000),
-    await readCapped("FitBox_Synopsis.md", 5000),
-    await readCapped("AGENTS.md", 6000),
-    await readCapped("src/App.tsx", 6000),
-    await readCapped("src/lib/env.ts", 1000),
-    await readCapped("supabase/config.toml", 1000),
-    await readCapped("package.json", 2000),
-  ];
-
-  const appDoc = docs.find((d) => d.rel === "src/App.tsx");
-  const routes = appDoc && !appDoc.missing ? extractRoutes(appDoc.content) : "(missing src/App.tsx)";
-
-  const tree = await listFiles("src", 0, 3);
-  const functions = await listFiles("supabase/functions", 0, 1);
-  const migrations = (await listFiles("supabase/migrations", 0, 1)).slice(0, 40);
-
-  const sections = [
-    "# FitBox project knowledge (auto-generated, secret-free)",
-    "",
-    "## What this app is",
-    docs.find((d) => d.rel === "AGENTS.md")?.content ?? "(missing)",
-    "",
-    "## Routes (src/App.tsx)",
-    routes,
-    "",
-    "## Env contract (src/lib/env.ts — names only, no values)",
-    docs.find((d) => d.rel === "src/lib/env.ts")?.content ?? "(missing)",
-    "",
-    "## Supabase functions",
-    functions.join("\n") || "(none)",
-    "config:\n" + (docs.find((d) => d.rel === "supabase/config.toml")?.content ?? "(missing)"),
-    "",
-    "## Migrations (names only)",
-    migrations.join("\n") || "(none)",
-    "",
-    "## src/ tree (depth 3, truncated)",
-    tree.slice(0, 220).join("\n"),
-    "",
-    "## README (truncated)",
-    docs.find((d) => d.rel === "README.md")?.content ?? "(missing)",
-    "",
-    "## PRD (truncated)",
-    docs.find((d) => d.rel === "FitBox_PRD.md")?.content ?? "(missing)",
-    "",
-    "## Synopsis (truncated)",
-    docs.find((d) => d.rel === "FitBox_Synopsis.md")?.content ?? "(missing)",
-  ];
-
-  let knowledge = sections.join("\n");
-  if (knowledge.length > MAX_TOTAL) {
-    knowledge = knowledge.slice(0, MAX_TOTAL) + `\n…(truncated ${sections.join("\n").length - MAX_TOTAL} chars total)`;
-  }
-
-  const ts = `// AUTO-GENERATED by scripts/build-project-knowledge.mjs — do not hand-edit.\n// Regenerate: npm run build:knowledge\n// Secret-free: contains docs, routes, and file names only. No .env values.\nexport const PROJECT_KNOWLEDGE_META = {\n  generatedAt: ${JSON.stringify(new Date().toISOString())},\n  maxChars: ${MAX_TOTAL},\n  chars: ${knowledge.length},\n} as const;\n\nexport const PROJECT_KNOWLEDGE = ${JSON.stringify(knowledge)};\n`;
-  await writeFile(OUT, ts, "utf8");
-  console.log(`Wrote ${path.relative(ROOT, OUT)} (${knowledge.length} chars)`);
-};
-
-await main();
+for (const [path, value] of Object.entries(outputs)) {
+  const file = new URL(path, root);
+  if (process.argv.includes("--check")) {
+    if ((await readFile(file, "utf8")).replaceAll("\r\n","\n") !== value) throw new Error("Run npm run build:knowledge to update " + path);
+  } else await writeFile(file, value);
+}
+console.log("Verified", Object.keys(pages).length, "public help pages and", exercises.length, "exercises.");

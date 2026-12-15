@@ -1,11 +1,11 @@
-import { Suspense, lazy } from "react";
+import { Fragment, Suspense, lazy } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { WorkoutProvider } from "@/contexts/WorkoutContext";
 import { GymBuddyNotificationProvider } from "@/contexts/GymBuddyNotificationContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -50,8 +50,10 @@ const RouteLoader = () => (
 
 function Assistants() {
   const { pathname } = useLocation();
+  const { user } = useAuth();
   if (["/", "/auth", "/reset-password"].includes(pathname)) return null;
-  return <><ProjectAssistantChat /><FitnessChat /></>;
+  // Clear conversation state and cancel pending replies when the account changes.
+  return <Fragment key={user?.guestSessionId ?? user?.authUserId}><ProjectAssistantChat /><FitnessChat /></Fragment>;
 }
 
 const App = () => (

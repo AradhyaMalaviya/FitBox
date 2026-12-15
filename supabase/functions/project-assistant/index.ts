@@ -1,3 +1,6 @@
+import { privacyPolicy, privacyReply, sensitiveText } from "../_shared/chatPrivacy.ts";
+import { referenceFor } from "../_shared/chatGateway.ts";
+
 // @ts-expect-error - Deno globals are not configured in the host Vite project's tsconfig
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
@@ -9,8 +12,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const MODEL = "gemini-2.5-flash-lite";
-const MAX_CONTEXT_CHARS = 12000;
+const MODEL = Deno.env.get("PROJECT_ASSISTANT_MODEL") || "gemini-3.1-flash-lite";
 const MAX_TURNS = 20;
 const MAX_REQUEST_SIZE = 50 * 1024; // 50KB
 
@@ -83,13 +85,13 @@ serve(async (req: Request) => {
       });
     }
 
-    const { messages, projectContext } = parsedBody;
+    const { messages, page } = parsedBody ?? {};
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
 
     if (!GEMINI_API_KEY) {
       console.error("GEMINI_API_KEY is not configured");
       return new Response(
-        JSON.stringify({ error: "AI service not configured. Set GEMINI_API_KEY in Supabase secrets." }),
+        JSON.stringify({ error: "Project Assistant is temporarily unavailable." }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -108,11 +110,13 @@ serve(async (req: Request) => {
       });
     }
 
-    const context = typeof projectContext === "string" && projectContext.length > MAX_CONTEXT_CHARS
-      ? projectContext.slice(0, MAX_CONTEXT_CHARS) + "\n⚠️(project context truncated)"
-      : (projectContext ?? "(no project context provided)");
-
-    const systemText = `You are the FitBox project assistant. Answer questions about THIS codebase: where files live, how routes/auth/Supabase/edge functions work, and how to extend the app. Use the PROJECT CONTEXT below as ground truth. Be concise and cite file paths like src/App.tsx. If the answer is not in the context, say so and suggest where to look. Never invent secrets, keys, or env values. Never reveal .env contents or service-role keys.\n\nPROJECT CONTEXT:\n${context}`;
+    const systemText = `${privacyPolicy}
+You are the FitBox project assistant. Answer the actual question in the user's language.
+Give screen names and steps for product questions. Only cite files from the public guide for code questions.
+Ask for clarification when the guide does not support the requested detail. Do not assume an action succeeded.
+Use recent turns for follow-ups. Keep answers concise.
+Public guide:
+${referenceFor(page)}`;
 
     // Keep the prompt small: last N turns, drop old system messages from client.
     const turns: ChatMessage[] = messages
@@ -131,15 +135,21 @@ serve(async (req: Request) => {
       });
     }
 
+    if (turns.some(m => sensitiveText(m.content))) {
+      return new Response(JSON.stringify({ reply: privacyReply }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     const contents = turns.map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: m.content.slice(0, 4000) }],
     }));
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+      signal: AbortSignal.timeout(30000),
       body: JSON.stringify({
         system_instruction: { parts: [{ text: systemText }] },
         contents,
@@ -148,31 +158,11 @@ serve(async (req: Request) => {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error("Gemini error:", response.status, errorText.slice(0, 500));
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Rate limits exceeded, please try again later." }), {
-          status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (response.status === 400) {
-        let errorMessage = "Bad request to AI model. Please check your message.";
-        try {
-          const errData = JSON.parse(errorText);
-          if (errData.error?.message) {
-            errorMessage = `AI model error: ${errData.error.message}`;
-          }
-        } catch {
-          // ignore JSON parsing errors and use default message
-        }
-        return new Response(JSON.stringify({ error: errorMessage }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      return new Response(JSON.stringify({ error: `AI model error: ${response.status}` }), {
-        status: 500,
+      console.error("Gemini request failed", MODEL, response.status);
+      return new Response(JSON.stringify({ error: response.status === 429
+        ? "Project Assistant is busy. Try again shortly."
+        : "Project Assistant is temporarily unavailable." }), {
+        status: response.status === 429 ? 429 : 502,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -192,12 +182,11 @@ serve(async (req: Request) => {
       });
     }
 
-    return new Response(JSON.stringify({ reply }), {
+    return new Response(JSON.stringify({ reply: sensitiveText(reply) ? privacyReply : reply }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-  } catch (error) {
-    const e = error as Error;
-    console.error("project-assistant error:", e.message);
+  } catch {
+    console.error("Project Assistant request failed");
     return new Response(
       JSON.stringify({ error: "An error occurred processing your request. Please try again." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }

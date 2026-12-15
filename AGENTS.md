@@ -31,7 +31,11 @@ The app uses React 18, TypeScript, Vite 8, React Router, TanStack Query, Tailwin
 
 ## GymBuddy
 
-Search and filters live in src/lib/gymBuddyDiscovery.ts. Preserve the candidate order when filtering. Compatibility uses goals (30), experience (20), split (20), time (20) and location (10). Browsing and saving a card leave the connection decision to the user.
+Search and filters live in src/lib/gymBuddyDiscovery.ts. The filter controls live in src/components/gymbuddy/GymBuddyFilters.tsx. Filtering preserves the candidate order. A separate file, src/lib/compatibilityScore.ts, calculates compatibility from goals (30), experience (20), split (20), time (20) and location (10). Browsing and saving a card leave the connection decision to the user.
+
+## Chat behavior
+
+Project Assistant answers app and code questions using the bundled project guide. Members can ask Cloud Coach open-ended questions. Guests get labeled local help in the coach tab. Local Trainer uses the exercise catalog on the device. Both fitness tabs support explicit requests like "Add bench 3x10", food lookups and estimates. The browser handles these actions in src/lib/ai/toolCallingRouter.ts. A generated text reply cannot change a workout. Keep service errors visible and never simulate a cloud reply.
 
 Demo profiles and messages live in src/lib/mockDatabase.ts with local images under public/images/gymbuddy. Keep fictional partners separate from member discovery. A member match needs mutual interest. Prevent duplicate matches and repeated messages when live updates arrive. WorkoutInvite prepares an editable message. Only Send should deliver it.
 
@@ -39,7 +43,8 @@ Demo profiles and messages live in src/lib/mockDatabase.ts with local images und
 
 - The fitness-chat function streams coaching through the Lovable gateway. The project-assistant function uses Gemini directly. get-trainer-contact handles authorized contact lookups. Check supabase/config.toml and each function's own authorization checks before changing access.
 - Keep provider and service-role keys server-side. Never print secrets or commit local environment files. Add new timestamped migrations without renaming earlier files. Review the linked project and dry run before database changes.
-- Run `npm run build:knowledge` after changes to docs, routes, configuration or the source tree. Include the generated src/data/projectKnowledge.ts in the commit. Leave generated build files, node_modules and eslint-report.txt alone.
+- Keep public feature descriptions in scripts/build-project-knowledge.mjs and shared on-device answers in src/lib/ai/fitboxHelp.ts aligned with the app. Keep internal notes, credentials, private records and raw configuration out of assistant knowledge.
+- Run `npm run build:knowledge` after changes to docs, routes, catalogs or features. Include both generated guides in the commit (src/data/projectKnowledge.ts and supabase/functions/_shared/publicGuide.ts). The build checks for stale guides. Publish updates to the two chatbot functions separately from the website. Leave generated build files, node_modules and eslint-report.txt alone.
 
 ## Before publishing
 

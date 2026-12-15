@@ -21,10 +21,13 @@ export const AgentToolResultCard = ({ execution }: AgentToolResultCardProps) => 
       <div className="flex items-center justify-between bg-primary/10 px-3.5 py-2 border-b border-primary/20 text-xs">
         <div className="flex items-center gap-1.5 font-semibold text-primary">
           <Activity className="w-3.5 h-3.5 animate-pulse" />
-          <span>TOOL EXECUTED:</span>
-          <code className="rounded bg-primary/20 px-1.5 py-0.5 text-[11px] font-mono text-primary font-bold">
-            {toolName}()
-          </code>
+          <span>{({
+            add_to_workout: "Workout tracker",
+            calculate_macros: "Daily macro estimate",
+            calculate_1rm: "Estimated one-rep max",
+            get_food_nutrition: "Food comparison",
+            search_exercises: "Exercise library",
+          })[toolName]}</span>
         </div>
         <span className={`flex items-center gap-1 text-[11px] font-medium ${addToWorkoutFailed ? "text-destructive" : "text-emerald-400"}`}>
           {!addToWorkoutFailed && <CheckCircle2 className="w-3 h-3" />}
@@ -33,7 +36,7 @@ export const AgentToolResultCard = ({ execution }: AgentToolResultCardProps) => 
       </div>
 
       <div className="p-3.5 space-y-3">
-        <p className="text-xs text-muted-foreground font-medium">{summary}</p>
+        {toolName !== "add_to_workout" && <p className="text-xs text-muted-foreground font-medium">{summary}</p>}
 
         {/* 1. Add to Workout Result Card */}
         {toolName === "add_to_workout" && result && (result as AddToWorkoutResult).success && (result as AddToWorkoutResult).exercise && (

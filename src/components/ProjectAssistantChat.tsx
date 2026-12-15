@@ -1,42 +1,35 @@
+import { ChatText } from "@/components/chat/ChatText";
 import { useLocation } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { useToast } from "@/hooks/use-toast";
+import { recentTurns } from "@/lib/ai/chatSupport";
 import { Send, X, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/env";
-import { PROJECT_KNOWLEDGE } from "@/data/projectKnowledge";
+import { fitboxHelp, publicPage } from "@/lib/ai/fitboxHelp";
+import { privacyReply, sensitiveText } from "../../supabase/functions/_shared/chatPrivacy";
+import { useAuth } from "@/contexts/AuthContext";
+import { useWorkout } from "@/contexts/WorkoutContext";
 
-type Message = { role: "user" | "assistant"; content: string };
+type Message = { role: "user" | "assistant"; content: string; localOnly?: boolean };
 
 const WELCOME_MESSAGE =
-  "Hi! I'm the FitBox project assistant. Ask me where things live, how auth/routing/Supabase work, or how to extend the app.";
-
-const renderMessageContent = (content: string) => {
-  const parts = content.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, i) => {
-    if (part.startsWith("**") && part.endsWith("**")) {
-      return <strong key={i}>{part.slice(2, -2)}</strong>;
-    }
-    return part.split("\n").map((line, j) => (
-      <span key={`${i}-${j}`}>
-        {j > 0 && <br />}
-        {line}
-      </span>
-    ));
-  });
-};
+  "Ask me how to use FitBox, what this page does or what is in your current workout. Keep passwords and contact details out of chat.";
 
 export const ProjectAssistantChat = () => {
-  const inGymBuddy = useLocation().pathname.startsWith("/gymbuddy");
+  const { pathname } = useLocation();
+  const { activeWorkout } = useWorkout();
+  const { user } = useAuth();
+  const inGymBuddy = pathname.startsWith("/gymbuddy");
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([{ role: "assistant", content: WELCOME_MESSAGE }]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { toast } = useToast();
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
 
   const CHAT_URL = `${supabaseUrl}/functions/v1/project-assistant`;
 
@@ -45,9 +38,22 @@ export const ProjectAssistantChat = () => {
   }, [messages]);
 
   const sendMessage = async () => {
-    if (!input.trim() || isLoading) return;
+    if (!input.trim() || pending.current) return;
+    const question = input.trim();
+    const local = fitboxHelp(question, pathname, activeWorkout, !!user?.isGuest, messages.at(-1)?.content);
+    if (local) {
+      setInput("");
+      setMessages(prev => [...prev,
+        { role: "user", content: sensitiveText(question) ? "[Private request hidden]" : question, localOnly: true },
+        { role: "assistant", content: local, localOnly: true },
+      ]);
+      return;
+    }
+    const controller = new AbortController();
+    pending.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 35000);
 
-    const userMsg: Message = { role: "user", content: input };
+    const userMsg: Message = { role: "user", content: input.trim() };
     const nextMessages = [...messages, userMsg];
     setMessages(nextMessages);
     setInput("");
@@ -65,27 +71,27 @@ export const ProjectAssistantChat = () => {
       }
 
       const resp = await fetch(CHAT_URL, {
-        method: "POST",
+        method: "POST", signal: controller.signal,
         headers,
         body: JSON.stringify({
-          messages: nextMessages,
-          // Keep payload small; the edge function also caps server-side.
-          projectContext: PROJECT_KNOWLEDGE.slice(0, 12000),
+          messages: recentTurns(nextMessages),
+          page: publicPage(pathname),
         }),
       });
 
       const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) throw new Error(data.error || "Failed to get response");
-
-      setMessages([...nextMessages, { role: "assistant", content: data.reply }]);
-    } catch (e) {
-      console.error("Project assistant chat error:", e);
-      toast({
-        title: "Error",
-        description: e instanceof Error ? e.message : "Failed to send message",
-        variant: "destructive",
-      });
+      if (resp.status === 429) {
+        setMessages([...nextMessages, { role: "assistant", content: "I'm busy right now. Please retry in a minute.", localOnly: true }]);
+        return;
+      }
+      if (!resp.ok || typeof data.reply !== "string" || !data.reply.trim()) throw new Error("No reply");
+      setMessages([...nextMessages, { role: "assistant", content: sensitiveText(data.reply) ? privacyReply : data.reply.trim() }]);
+    } catch {
+      setMessages([...nextMessages, { role: "assistant", content: "I couldn't reach Project Assistant. Please try again.", localOnly: true }]);
+      setInput(userMsg.content);
     } finally {
+      clearTimeout(timeout);
+      pending.current = null;
       setIsLoading(false);
     }
   };
@@ -118,22 +124,22 @@ export const ProjectAssistantChat = () => {
       <Card className="fixed bottom-24 md:bottom-6 left-6 w-[calc(100vw_-_3rem)] sm:w-96 h-[min(500px,calc(100dvh_-_8rem))] flex flex-col shadow-2xl border-2 border-secondary/50 bg-background z-[70]">
         <div className="flex items-center justify-between p-4 border-b border-border bg-secondary text-secondary-foreground">
           <h3 className="font-semibold">Project Assistant</h3>
-          <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)} className="hover:bg-secondary-foreground/20 text-secondary-foreground">
+          <Button aria-label="Close project assistant" variant="ghost" size="icon" onClick={() => setIsOpen(false)} className="hover:bg-secondary-foreground/20 text-secondary-foreground">
             <X className="h-4 w-4" />
           </Button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-card">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 bg-card">
           {messages.map((msg, idx) => (
             <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
-                className={`max-w-[80%] rounded-lg p-3 shadow-md ${
+                className={`max-w-[90%] break-words rounded-lg p-3 shadow-md ${
                   msg.role === "user"
                     ? "bg-secondary text-secondary-foreground"
                     : "bg-background border-2 border-border text-foreground"
                 }`}
               >
-                {renderMessageContent(msg.content)}
+                {msg.role === "assistant" ? <ChatText text={msg.content} /> : msg.content}
               </div>
             </div>
           ))}
@@ -151,14 +157,15 @@ export const ProjectAssistantChat = () => {
         <div className="p-4 border-t border-border bg-background">
           <div className="flex gap-2">
             <Input
+              maxLength={4000}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ask about the codebase..."
+              placeholder="Ask about FitBox or its codebase..."
               disabled={isLoading}
               className="flex-1 bg-card border-border"
             />
-            <Button onClick={sendMessage} disabled={isLoading || !input.trim()} size="icon" className="bg-secondary hover:bg-secondary/90">
+            <Button aria-label="Send project question" onClick={sendMessage} disabled={isLoading || !input.trim()} size="icon" className="bg-secondary hover:bg-secondary/90">
               <Send className="h-4 w-4" />
             </Button>
           </div>

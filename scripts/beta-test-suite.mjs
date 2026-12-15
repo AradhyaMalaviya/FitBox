@@ -265,11 +265,11 @@ await runTest("AI", "GymTrainerChat: intentional guest pathway prevents gateway 
   assert(trainerChat.includes("Sign in required"), "Prompts guest users with friendly sign-in modal");
 });
 
-await runTest("AI", "Edge Functions: rate limiting, payload bounding, and Gemini 2.5 streaming", () => {
+await runTest("AI", "Edge Functions: rate limiting, payload bounding, and Gemini streaming", () => {
   const fitnessChat = fs.readFileSync(path.join(rootDir, "supabase/functions/fitness-chat/index.ts"), "utf8");
   assert(fitnessChat.includes("checkRateLimit"), "Rate limiting implemented in fitness-chat");
   assert(fitnessChat.includes("MAX_REQUEST_SIZE"), "Max payload size enforced in fitness-chat");
-  assert(fitnessChat.includes("google/gemini-2.5-flash-lite"), "Gemini 2.5 Flash Lite targeted");
+  assert(fitnessChat.includes("google/gemini-3.1-flash-lite"), "Gemini 3.1 Flash Lite targeted");
   assert(fitnessChat.includes("text/event-stream"), "SSE streaming configured");
 
   const projectAssistant = fs.readFileSync(path.join(rootDir, "supabase/functions/project-assistant/index.ts"), "utf8");

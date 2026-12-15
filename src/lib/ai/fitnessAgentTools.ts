@@ -1,3 +1,4 @@
+import { normalizeMovement } from "./trainer";
 import { exercises, type Exercise } from "@/data/exercises";
 import { allFoods, type IndianFoodItem } from "@/data/indianFoodDatabase";
 import { calculateOneRepMax, type OneRepMaxConsensus } from "@/lib/muscleWikiCalculators";
@@ -193,11 +194,12 @@ export const executeFitnessTool = (
 
   switch (toolName) {
     case "search_exercises": {
-      const { query = "", muscle, equipment, difficulty } = args;
+      const { query = "", muscle, equipment, difficulty, focus } = args;
       const q = query.toLowerCase().trim();
 
       const matched = exercises.filter((ex) => {
         if (muscle && ex.muscleGroup.toLowerCase() !== muscle.toLowerCase()) return false;
+        if (focus instanceof RegExp && !focus.test(ex.name)) return false;
         if (difficulty && ex.difficulty.toLowerCase() !== difficulty.toLowerCase()) return false;
         if (equipment && !ex.equipment.toLowerCase().includes(equipment.toLowerCase())) return false;
         if (q && !ex.name.toLowerCase().includes(q) && !(ex.description || "").toLowerCase().includes(q)) return false;
@@ -242,11 +244,10 @@ export const executeFitnessTool = (
       const carbsGrams = Math.round(carbsKcal / 4);
 
       const recommendations: string[] = [
-        dietaryPreference === "vegetarian"
-          ? "Prioritize Soya chunks (52g/100g), Low-fat Paneer, Sattu, and Dahi to hit protein targets."
-          : "Incorporate lean chicken breast, eggs, and Greek yogurt alongside balanced whole foods.",
-        "Drink 3-4 liters of water to support protein metabolism and kidney filtration.",
-        "Space protein intake across 4 meals (approx 35-45g protein per feeding window).",
+        dietaryPreference === "vegan" ? "Compare plant proteins such as dal, soya chunks and tofu."
+          : dietaryPreference === "vegetarian" ? "Compare paneer, dal, soya chunks and dahi."
+          : dietaryPreference === "non-vegetarian" ? "Compare eggs, chicken, fish and plant proteins."
+          : "Use the nutrition roadmap to choose foods that fit your dietary preferences.",
       ];
 
       const result: MacroResult = {
@@ -269,18 +270,12 @@ export const executeFitnessTool = (
     }
 
     case "add_to_workout": {
-      const { exerciseNameOrId, sets = 3, reps = 10, targetWeightKg = 40, notes } = args;
+      const { exerciseNameOrId, sets = 3, reps = 10, targetWeightKg = 0, notes } = args;
       const searchKey = String(exerciseNameOrId).toLowerCase().trim();
 
-      // Find exact or closest exercise
-      const cleanKey = searchKey.replace(/[-_]/g, " ");
-      let matched = exercises.find((e) => e.id === exerciseNameOrId);
-      if (!matched) {
-        matched = exercises.find((e) => e.name.toLowerCase() === searchKey || e.name.toLowerCase() === cleanKey);
-      }
-      if (!matched) {
-        matched = exercises.find((e) => e.name.toLowerCase().includes(cleanKey) || cleanKey.includes(e.name.toLowerCase()));
-      }
+      const key = normalizeMovement(searchKey);
+      const matched = exercises.find(e => e.id === exerciseNameOrId || normalizeMovement(e.name) === key)
+        ?? exercises.find(e => normalizeMovement(e.name.split(" (")[0]) === key || (key === "rdl" && e.name.includes("(RDL)")));
       const numSets = Math.min(Math.max(Number(sets) || 3, 1), 8);
       const numReps = Math.min(Math.max(Number(reps) || 10, 1), 30);
       const numWeight = Math.max(Number(targetWeightKg) || 0, 0);
@@ -312,11 +307,10 @@ export const executeFitnessTool = (
         });
       }
 
-      const warmupGuidance = [
-        `Set 1: 50% target (${Math.round(numWeight * 0.5)} kg) x 10 reps (warm-up)`,
-        `Set 2: 75% target (${Math.round(numWeight * 0.75)} kg) x 5 reps (acclimation)`,
-        `Working Sets: ${numSets} sets x ${numReps} reps at ${numWeight > 0 ? `${numWeight} kg` : "bodyweight"}`,
-      ];
+      const warmupGuidance = numWeight > 0 ? [
+        `Easy set: ${Math.round(numWeight * 0.5)} kg x 10 reps`,
+        `Build-up set: ${Math.round(numWeight * 0.75)} kg x 5 reps`,
+      ] : ["Practice the movement with a comfortable load before your working sets."];
 
       const result: AddToWorkoutResult = {
         success: true,
@@ -360,7 +354,7 @@ export const executeFitnessTool = (
       const matchedFoods = allFoods.filter((f: IndianFoodItem) => {
         if (isVeg && f.dietType !== "veg" && f.dietType !== "vegan") return false;
         return f.name.toLowerCase().includes(query) || (f.tags || []).some((t) => t.toLowerCase().includes(query));
-      }).slice(0, 4);
+      }).sort((a,b) => Number(b.name.toLowerCase() === query) - Number(a.name.toLowerCase() === query)).slice(0, 4);
 
       return {
         id: executionId,
