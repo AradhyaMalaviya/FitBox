@@ -1,18 +1,20 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, LockKeyhole, Mail, UserRound } from 'lucide-react';
+import { AuthLayout } from '@/components/AuthLayout';
 import { useAuth } from '@/contexts/AuthContext';
-import { useToast } from '@/hooks/use-toast';
-import { Dumbbell, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { getPostAuthDestination } from '@/lib/navigation';
 
-type AuthMode = 'welcome' | 'signup' | 'signin' | 'guest' | 'forgot';
+type Mode = 'signup' | 'signin' | 'guest' | 'forgot';
+const copy = {
+  signin: ['Welcome back', 'Sign in to pick up where you left off.'],
+  signup: ['Create your account', 'Save your workouts and track your progress.'],
+  guest: ['Try FitBox', 'Explore the muscle map without an account. Guest progress stays on this device.'],
+  forgot: ['Forgot your password?', 'Enter your account email to get a password reset link.'],
+};
 
-const Auth = () => {
-  const [mode, setMode] = useState<AuthMode>('welcome');
+export default function Auth() {
+  const [mode, selectMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
@@ -20,417 +22,118 @@ const Auth = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [guestName, setGuestName] = useState('');
   const [loading, setLoading] = useState(false);
-  
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const { signUp, signIn, resetPassword, continueAsGuest } = useAuth();
-  const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const postAuthDestination = getPostAuthDestination(location.state) || '/dashboard';
+  const member = mode === 'signin' || mode === 'signup';
+  const emailId = mode === 'forgot' ? 'recovery-email' : mode + '-email';
 
-  const handleSignUp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !fullName.trim() || !username.trim() || !password) {
-      toast({
-        title: 'Error',
-        description: 'Please fill in all fields',
-        variant: 'destructive',
-      });
-      return;
-    }
+  function setMode(next: Mode) {
+    if (next === mode) return;
+    setError('');
+    setNotice('');
+    setShowPassword(false);
+    setPassword('');
+    selectMode(next);
+  }
 
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (loading) return;
+    setError('');
+    setNotice('');
     setLoading(true);
-    const result = await signUp(email.trim(), fullName.trim(), username.trim(), password);
-    setLoading(false);
-
-    if (result.success) {
-      toast({
-        title: 'Welcome to FitBox! 🎉',
-        description: 'Your account has been created successfully.',
-      });
-      navigate(postAuthDestination, { replace: true });
-    } else {
-      toast({
-        title: 'Signup failed',
-        description: result.error,
-        variant: 'destructive',
-      });
+    try {
+      if (mode === 'guest') {
+        if (!guestName.trim()) return setError('Please enter a display name.');
+        continueAsGuest(guestName.trim());
+        navigate(postAuthDestination, { replace: true });
+        return;
+      }
+      if (mode === 'forgot') {
+        const result = await resetPassword(email);
+        if (!result.success) return setError(result.error || 'Could not send the reset link.');
+        setMode('signin');
+        setNotice('Check your inbox for a password reset link. It may take a few minutes.');
+        return;
+      }
+      const result = mode === 'signup'
+        ? await signUp(email, fullName, username, password)
+        : await signIn(email, password);
+      if (!result.success) return setError(result.error || 'Please try again.');
+      if ('confirmationRequired' in result && result.confirmationRequired) {
+        setMode('signin');
+        setNotice('Check your inbox and confirm your email before signing in.');
+      }
+      // PublicRoute restores the requested path after the profile has loaded.
+    } catch {
+      setError('Could not start your session. Please try again.');
+    } finally {
+      setLoading(false);
     }
-  };
-
-  const handleSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !password) {
-      toast({
-        title: 'Error',
-        description: 'Please enter your email and password',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    setLoading(true);
-    const result = await signIn(email.trim(), password);
-    setLoading(false);
-
-    if (result.success) {
-      toast({
-        title: 'Welcome back!',
-        description: `Signed in successfully`,
-      });
-      navigate(postAuthDestination, { replace: true });
-    } else {
-      toast({
-        title: 'Sign in failed',
-        description: result.error,
-        variant: 'destructive',
-      });
-    }
-  };
-
-  const handleGuest = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!guestName.trim()) {
-      toast({
-        title: 'Error',
-        description: 'Please enter a name',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    continueAsGuest(guestName.trim());
-    toast({
-      title: 'Welcome! 🎉',
-      description: `Continuing as ${guestName.trim()}`,
-    });
-    navigate(postAuthDestination, { replace: true });
-  };
+  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-fitness-green/20 flex items-center justify-center p-6">
-      <Card className="w-full max-w-md shadow-2xl border-primary/20">
-        <CardHeader className="text-center space-y-4">
-          <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
-            <Dumbbell className="w-8 h-8 text-primary" />
+    <AuthLayout>
+      {!member && <button className="entry-link mb-6" disabled={loading} onClick={() => setMode('signin')}><ArrowLeft size={17}/> Back to Sign In</button>}
+      <h1>{copy[mode][0]}</h1>
+      <p className="entry-note">{copy[mode][1]}</p>
+      {member && (
+        <div className="entry-switch" role="group" aria-label="Account access">
+          <button aria-pressed={mode === 'signin'} disabled={loading} onClick={() => setMode('signin')}>Sign In</button>
+          <button aria-pressed={mode === 'signup'} disabled={loading} onClick={() => setMode('signup')}>Sign Up</button>
+        </div>
+      )}
+      <form key={mode} onSubmit={submit} className={member ? '' : 'mt-6'} aria-busy={loading}>
+        {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
+        {mode === 'guest' ? (
+          <div>
+            <label htmlFor="guest-name">Display name</label>
+            <input id="guest-name" autoComplete="nickname" placeholder="What should we call you?" maxLength={40} required value={guestName} onChange={e => setGuestName(e.target.value)} />
           </div>
-          <CardTitle className="text-3xl font-bold">
-            {mode === 'welcome' && 'Welcome to FitBox'}
-            {mode === 'signup' && 'Create Account'}
-            {mode === 'signin' && 'Sign In'}
-            {mode === 'guest' && 'Continue as Guest'}
-            {mode === 'forgot' && 'Reset Password'}
-          </CardTitle>
-          <CardDescription className="text-base">
-            {mode === 'welcome' && 'Your fitness journey starts here!'}
-            {mode === 'signup' && 'Join us and track your progress'}
-            {mode === 'signin' && 'Welcome back! Enter your credentials'}
-            {mode === 'guest' && 'Choose a temporary name'}
-            {mode === 'forgot' && 'Enter your registered email'}
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent>
-          {mode === 'welcome' && (
-            <div className="space-y-3">
-              <Button 
-                className="w-full h-12 text-lg" 
-                onClick={() => setMode('signup')}
-              >
-                Sign Up
-              </Button>
-              <Button 
-                className="w-full h-12 text-lg" 
-                variant="outline"
-                onClick={() => setMode('signin')}
-              >
-                Sign In
-              </Button>
-              <Button 
-                className="w-full h-12 text-lg" 
-                variant="secondary"
-                onClick={() => setMode('guest')}
-              >
-                Continue as Guest
-              </Button>
+        ) : (
+          <div>
+            <label htmlFor={emailId}>Email address</label>
+            <div className="entry-field">
+              <Mail aria-hidden />
+              <input id={emailId} type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" placeholder="you@example.com" required disabled={loading} value={email} onChange={e => setEmail(e.target.value)} />
             </div>
-          )}
-
-          {mode === 'signup' && (
-            <form onSubmit={handleSignUp} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="signup-email">Email</Label>
-                <Input
-                  id="signup-email"
-                  type="email"
-                  placeholder="name@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck="false"
-                  disabled={loading}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="signup-fullname">Full Name</Label>
-                <Input
-                  id="signup-fullname"
-                  type="text"
-                  placeholder="e.g. Rahul Sharma"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  autoComplete="name"
-                  disabled={loading}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="signup-username">Username</Label>
-                <Input
-                  id="signup-username"
-                  type="text"
-                  placeholder="e.g. rahul_fit"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck="false"
-                  disabled={loading}
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  3–30 characters (letters, numbers, hyphens, and underscores).
-                </p>
-              </div>
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="signup-password">Password</Label>
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 focus:outline-none"
-                  >
-                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    {showPassword ? 'Hide' : 'Show'}
-                  </button>
-                </div>
-                <Input
-                  id="signup-password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Min 8 characters"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="new-password"
-                  disabled={loading}
-                />
-              </div>
-              <div className="space-y-2 pt-2">
-                <Button type="submit" className="w-full flex items-center justify-center gap-2" disabled={loading}>
-                  {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {loading ? 'Creating Account...' : 'Create Account'}
-                </Button>
-                
-                <div className="text-center text-sm text-muted-foreground pt-1">
-                  Already have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => setMode('signin')}
-                    className="text-primary font-medium hover:underline focus:outline-none"
-                    disabled={loading}
-                  >
-                    Sign In
-                  </button>
-                </div>
-
-                <Button 
-                  type="button" 
-                  variant="ghost" 
-                  className="w-full" 
-                  onClick={() => setMode('welcome')}
-                  disabled={loading}
-                >
-                  Back to Welcome
-                </Button>
-              </div>
-            </form>
-          )}
-
-          {mode === 'signin' && (
-            <form onSubmit={handleSignIn} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="signin-email">Email</Label>
-                <Input
-                  id="signin-email"
-                  type="email"
-                  placeholder="name@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck="false"
-                  disabled={loading}
-                />
-              </div>
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="signin-password">Password</Label>
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 focus:outline-none"
-                  >
-                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    {showPassword ? 'Hide' : 'Show'}
-                  </button>
-                </div>
-                <Input
-                  id="signin-password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  disabled={loading}
-                />
-              </div>
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  className="text-sm text-primary hover:underline focus:outline-none"
-                  onClick={() => setMode('forgot')}
-                  disabled={loading}
-                >
-                  Forgot password?
-                </button>
-              </div>
-              <div className="space-y-2 pt-2">
-                <Button type="submit" className="w-full flex items-center justify-center gap-2" disabled={loading}>
-                  {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {loading ? 'Signing In...' : 'Sign In'}
-                </Button>
-
-                <div className="text-center text-sm text-muted-foreground pt-1">
-                  Don&apos;t have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => setMode('signup')}
-                    className="text-primary font-medium hover:underline focus:outline-none"
-                    disabled={loading}
-                  >
-                    Sign Up
-                  </button>
-                </div>
-
-                <Button 
-                  type="button" 
-                  variant="ghost" 
-                  className="w-full" 
-                  onClick={() => setMode('welcome')}
-                  disabled={loading}
-                >
-                  Back to Welcome
-                </Button>
-              </div>
-            </form>
-          )}
-
-          {mode === 'guest' && (
-            <form onSubmit={handleGuest} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="guest-name">Display Name</Label>
-                <Input
-                  id="guest-name"
-                  type="text"
-                  placeholder="What should we call you?"
-                  value={guestName}
-                  onChange={(e) => setGuestName(e.target.value)}
-                />
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Note: Your progress won't be saved as a guest
-              </p>
-              <div className="space-y-2 pt-2">
-                <Button type="submit" className="w-full">
-                  Continue
-                </Button>
-                <Button 
-                  type="button" 
-                  variant="ghost" 
-                  className="w-full" 
-                  onClick={() => setMode('welcome')}
-                >
-                  Back
-                </Button>
-              </div>
-            </form>
-          )}
-
-          {mode === 'forgot' && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!email.trim()) {
-                  toast({
-                    title: 'Error',
-                    description: 'Please enter your email',
-                    variant: 'destructive',
-                  });
-                  return;
-                }
-                setLoading(true);
-                const result = await resetPassword(email.trim());
-                setLoading(false);
-                if (result.success) {
-                  toast({
-                    title: 'Check your inbox',
-                    description: `We sent a password reset link to ${email.trim()}.`,
-                  });
-                  setMode('signin');
-                } else {
-                  toast({
-                    title: 'Error',
-                    description: result.error ?? 'Could not send reset email.',
-                    variant: 'destructive',
-                  });
-                }
-              }}
-              className="space-y-4"
-            >
-              <div className="space-y-2">
-                <Label htmlFor="recovery-email">Email</Label>
-                <Input
-                  id="recovery-email"
-                  type="email"
-                  placeholder="Enter your registered email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={loading}
-                />
-              </div>
-              <p className="text-sm text-muted-foreground">
-                We&apos;ll email you a link to choose a new password.
-              </p>
-              <div className="space-y-2 pt-2">
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? 'Sending...' : 'Send reset link'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="w-full"
-                  onClick={() => setMode('signin')}
-                  disabled={loading}
-                >
-                  Back to Sign In
-                </Button>
-              </div>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+          </div>
+        )}
+        {mode === 'signup' && <>
+          <div>
+            <label htmlFor="signup-fullname">Full name</label>
+            <input id="signup-fullname" autoComplete="name" placeholder="Your full name" required disabled={loading} value={fullName} onChange={e => setFullName(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="signup-username">Username</label>
+            <input id="signup-username" autoComplete="username" autoCapitalize="none" placeholder="Choose a username" required disabled={loading} maxLength={30} value={username} onChange={e => setUsername(e.target.value)} aria-describedby="username-help"/>
+            <small id="username-help">3–30 letters, numbers, underscores or hyphens</small>
+          </div>
+        </>}
+        {member && <div>
+          <div className="flex justify-between items-baseline">
+            <label htmlFor={mode + '-password'}>Password</label>
+            {mode === 'signin' && <button className="entry-link" type="button" disabled={loading} onClick={() => setMode('forgot')}>Forgot password?</button>}
+          </div>
+          <div className="entry-field">
+            <LockKeyhole aria-hidden />
+            <input id={mode + '-password'} type={showPassword ? 'text' : 'password'} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} placeholder={mode === 'signup' ? 'At least 8 characters' : 'Enter your password'} required disabled={loading} value={password} onChange={e => setPassword(e.target.value)} />
+            <button type="button" className="entry-eye" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(v => !v)}>{showPassword ? <EyeOff /> : <Eye />}</button>
+          </div>
+        </div>}
+        {error && <p role="alert" className="entry-error">{error}</p>}
+        <button className="entry-action" type="submit" disabled={loading}>
+          {loading ? <><Loader2 size={18} className="animate-spin"/> Please wait</> : <>{{signin:'Sign In', signup:'Create Account', guest:'Continue', forgot:'Send Reset Link'}[mode]} <ArrowRight size={19}/></>}
+        </button>
+      </form>
+      {member && <>
+        <div className="entry-divider">or</div>
+        <button className="entry-guest" disabled={loading} onClick={() => setMode('guest')}><UserRound size={18}/>Continue as Guest</button>
+      </>}
+    </AuthLayout>
   );
-};
-
-export default Auth;
+}

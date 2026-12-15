@@ -46,34 +46,15 @@ export function useGymBuddy() {
 
       if (error) throw error;
       const nextProfile = data as GymBuddyProfile | null;
-      if (nextProfile) {
-        upsertLocalProfile(nextProfile);
-        setProfile(nextProfile);
-      } else {
-        const cachedProfile = getLocalProfile(effectiveUserId);
-        if (!cachedProfile) {
-          setProfile(null);
-          return;
-        }
-        const { data: syncedProfile, error: syncError } = await supabase
-          .from('gymbuddy_profiles')
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .upsert(cachedProfile as any)
-          .select()
-          .maybeSingle();
-        if (syncError) {
-          if (!isOfflineError(syncError)) throw syncError;
-          setProfile(cachedProfile);
-          return;
-        }
-        const savedProfile = (syncedProfile as GymBuddyProfile | null) || cachedProfile;
-        upsertLocalProfile(savedProfile);
-        setProfile(savedProfile);
-      }
+      // A missing server profile may have been deleted on another device.
+      // Only an explicit profile save should publish it again.
+      if (nextProfile) upsertLocalProfile(nextProfile);
+      setProfile(nextProfile);
     } catch (err: unknown) {
       if (isOfflineError(err)) {
-        setProfile(getLocalProfile(effectiveUserId) || ensureLocalProfile(effectiveUserId, user?.username || 'FitBox Guest'));
-        setError(null);
+        const cached = getLocalProfile(effectiveUserId);
+        setProfile(cached);
+        setError(cached ? null : 'Reconnect to load your GymBuddy profile.');
         return;
       }
       setError(err instanceof Error ? err.message : String(err));
@@ -89,7 +70,7 @@ export function useGymBuddy() {
   const saveProfile = async (updates: Partial<GymBuddyProfile>) => {
     if (!effectiveUserId) throw new Error('No authenticated user found');
     const nextProfile = {
-      ...(profile || ensureLocalProfile(effectiveUserId, user?.username || 'FitBox Guest')),
+      ...profile,
       ...updates,
       id: effectiveUserId,
       updated_at: new Date().toISOString(),
@@ -113,17 +94,7 @@ export function useGymBuddy() {
       setError(null);
       return data as GymBuddyProfile;
     } catch (err: unknown) {
-      if (isOfflineError(err)) {
-        upsertLocalProfile(nextProfile);
-        setProfile(nextProfile);
-        setError(null);
-        return nextProfile;
-      }
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(msg);
-      if (msg === 'Failed to fetch') {
-         throw new Error("Network Error: Cannot connect to Supabase. Your project might be paused or blocked by Brave Shields.");
-      }
+      if (isOfflineError(err)) throw new Error('Reconnect to save your changes.');
       throw err;
     }
   };
@@ -139,15 +110,16 @@ export function useGymBuddy() {
       const { data: rpcData, error: rpcError } = await supabase
         .rpc('get_gymbuddy_candidates', { p_limit: 50 });
 
-      if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
+      if (!rpcError && Array.isArray(rpcData)) {
         filteredCandidates = rpcData as GymBuddyProfile[];
       } else {
         // 2. Fallback: bounded query with client-side Set exclusion
-        const { data: swipes } = await supabase
+        const { data: swipes, error: swipeError } = await supabase
           .from('gymbuddy_swipes')
           .select('target_id')
           .eq('swiper_id', effectiveUserId);
           
+        if (swipeError) throw swipeError;
         const swipedIds = new Set(swipes?.map(s => s.target_id) || []);
         
         const PAGE_SIZE = 50;
@@ -167,6 +139,11 @@ export function useGymBuddy() {
       }
 
       // 3. Calculate compatibility scores with full dimensional breakdown
+      filteredCandidates = filteredCandidates.filter(candidate =>
+        candidate.is_discoverable && (candidate.profile_visibility === 'public' ||
+          (candidate.profile_visibility === 'gym_only' && profile.gym_location.trim() &&
+            candidate.gym_location.trim().toLowerCase() === profile.gym_location.trim().toLowerCase()))
+      );
       const scoredCandidates = filteredCandidates.map(candidate => {
         const { score, compatibilityLabel, breakdown } = calculateCompatibilityScore(profile, candidate);
         return {
@@ -188,12 +165,11 @@ export function useGymBuddy() {
         setError(null);
         return getLocalCandidates(effectiveUserId, profile);
       }
-      console.error('Error fetching candidates:', err);
-      return [];
+      throw err;
     }
   }, [effectiveUserId, isGuest, profile]);
 
-  const swipe = async (targetId: string, direction: 'right' | 'left'): Promise<{ match: boolean }> => {
+  const swipe = async (targetId: string, direction: 'right' | 'left'): Promise<{ match: boolean; matchId?: string }> => {
     if (!effectiveUserId) throw new Error('No authenticated user found');
     if (isGuest) return recordLocalSwipe(effectiveUserId, targetId, direction);
     
@@ -207,7 +183,14 @@ export function useGymBuddy() {
           direction
         });
 
-      if (swipeError) throw swipeError;
+      // A retry may follow a successful insert and an interrupted match lookup.
+      if (swipeError) {
+        if (swipeError.code !== '23505') throw swipeError;
+        const { data: existing, error } = await supabase
+          .from('gymbuddy_swipes').select('direction')
+          .eq('swiper_id', effectiveUserId).eq('target_id', targetId).single();
+        if (error || existing?.direction !== direction) throw swipeError;
+      }
 
       // 2. Check for match if swiped right
       if (direction === 'right') {
@@ -225,7 +208,7 @@ export function useGymBuddy() {
           const user1_id = effectiveUserId < targetId ? effectiveUserId : targetId;
           const user2_id = effectiveUserId < targetId ? targetId : effectiveUserId;
 
-          const { data: createdMatch, error: matchError } = await supabase
+          const { data: inserted, error: matchError } = await supabase
             .from('gymbuddy_matches')
             .insert({
               user1_id,
@@ -235,8 +218,14 @@ export function useGymBuddy() {
             .select()
             .maybeSingle();
 
-          if (matchError && matchError.code !== '23505') {
-            throw matchError;
+          if (matchError && matchError.code !== '23505') throw matchError;
+          // The other participant may have created the same match concurrently.
+          let createdMatch = inserted;
+          if (!createdMatch) {
+            const { data, error } = await supabase.from('gymbuddy_matches').select('*')
+              .eq('user1_id', user1_id).eq('user2_id', user2_id).single();
+            if (error) throw error;
+            createdMatch = data;
           }
 
           if (createdMatch?.id && createdMatch.user1_id && createdMatch.user2_id) {
@@ -250,22 +239,15 @@ export function useGymBuddy() {
             }]);
           }
           recordLocalSwipe(effectiveUserId, targetId, direction);
-          return { match: true };
+          return { match: true, matchId: createdMatch?.id };
         }
       }
 
       recordLocalSwipe(effectiveUserId, targetId, direction);
       return { match: false };
     } catch (err: unknown) {
-      if (isOfflineError(err)) {
-        setError(null);
-        return recordLocalSwipe(effectiveUserId, targetId, direction);
-      }
-      console.error('Error swiping:', err);
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg === 'Failed to fetch') {
-         throw new Error("Network Error: Cannot connect to Supabase.");
-      }
+      // An offline account swipe cannot reach a partner. Keep the card retryable.
+      if (isOfflineError(err)) throw new Error('Reconnect to save your choice.');
       throw err;
     }
   };

@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,6 +83,7 @@ function processLocalNLP(input: string): string {
 }
 
 export const FitnessChat = () => {
+  const inGymBuddy = useLocation().pathname.startsWith("/gymbuddy");
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"cloud" | "local">("cloud");
   const { activeWorkout, startWorkout, addExercise } = useWorkout();
@@ -326,9 +328,12 @@ export const FitnessChat = () => {
       {!isOpen && (
         <Button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-50 rounded-full w-14 h-14 p-0 bg-primary hover:bg-primary/90 shadow-xl border-2 border-primary/50 flex items-center justify-center animate-bounce"
+          aria-label="Open fitness coach"
+          className={inGymBuddy
+            ? "fixed top-2 right-16 sm:right-auto sm:left-48 2xl:left-auto 2xl:right-6 2xl:bottom-6 2xl:top-auto z-50 h-10 w-10 rounded-full bg-primary/15 text-blue-400 hover:bg-primary/30"
+            : "fixed bottom-20 right-4 md:bottom-6 md:right-6 z-50 rounded-full w-14 h-14 p-0 bg-primary hover:bg-primary/90 shadow-xl border-2 border-primary/50 flex items-center justify-center animate-bounce"}
         >
-          <Sparkles className="w-6 h-6 text-primary-foreground" />
+          <Sparkles className={inGymBuddy ? "text-blue-400" : "w-6 h-6 text-primary-foreground"} />
         </Button>
       )}
 

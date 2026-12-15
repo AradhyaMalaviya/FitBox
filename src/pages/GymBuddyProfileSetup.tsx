@@ -26,7 +26,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
+import { GymBuddyNav } from "@/components/gymbuddy/GymBuddyNav";
+import { trainingLabel } from "@/lib/gymBuddyDiscovery";
+import { Check, LockKeyhole, MapPin } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -50,13 +52,13 @@ const preferredTimings = [
 ];
 
 const profileSchema = z.object({
-  display_name: z.string().min(2, "Name must be at least 2 characters."),
+  display_name: z.string().trim().min(2, "Name must be at least 2 characters."),
   bio: z.string().max(150, "Bio cannot exceed 150 characters.").optional(),
   fitness_goals: z.array(z.string()).min(1, "Select at least one fitness goal."),
   workout_split: z.string().min(1, "Select your workout split."),
   experience_level: z.string().min(1, "Select your experience level."),
   preferred_timings: z.array(z.string()).min(1, "Select at least one preferred timing."),
-  gym_location: z.string().min(3, "Gym location or area is required."),
+  gym_location: z.string().trim().min(3, "Gym location or area is required."),
   gender: z.string().optional(),
   age_range_min: z.number().min(16).max(99),
   age_range_max: z.number().min(16).max(99),
@@ -65,8 +67,8 @@ const profileSchema = z.object({
 }).refine(data => data.age_range_max >= data.age_range_min, { message: 'Max age must be ≥ min age', path: ['age_range_max'] });
 
 export default function GymBuddyProfileSetup() {
-  const { user } = useAuth();
-  const { profile, loading, saveProfile } = useGymBuddy();
+  const { user, signOut } = useAuth();
+  const { profile, loading, saveProfile, error, refreshProfile } = useGymBuddy();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -74,7 +76,7 @@ export default function GymBuddyProfileSetup() {
   const form = useForm<z.input<typeof profileSchema>, unknown, z.output<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
-      display_name: "",
+      display_name: user?.isGuest ? "" : user?.username || "",
       bio: "",
       fitness_goals: [],
       workout_split: "",
@@ -111,13 +113,6 @@ export default function GymBuddyProfileSetup() {
   async function onSubmit(values: z.infer<typeof profileSchema>) {
     try {
       setIsSubmitting(true);
-      // Validating age ranges
-      if (values.age_range_min > values.age_range_max) {
-        form.setError("age_range_max", { message: "Max age must be greater than min age" });
-        setIsSubmitting(false);
-        return;
-      }
-      
       await saveProfile(values as unknown as Partial<GymBuddyProfile>);
       
       toast({
@@ -137,31 +132,67 @@ export default function GymBuddyProfileSetup() {
     }
   }
 
+  const preview = form.watch();
+
+  const renderChoices = (name: "fitness_goals" | "preferred_timings", label: string, options: typeof fitnessGoals) => (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <fieldset>
+            <legend className="text-sm font-medium">{label} *</legend>
+            <p className="mt-1 text-sm text-muted-foreground">Choose all that apply.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {options.map(({ id, label }, index) => {
+                const selected = field.value.includes(id);
+                return (
+                  <button key={id} type="button" ref={index === 0 ? field.ref : undefined}
+                    aria-pressed={selected}
+                    className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2.5 text-sm hover:border-blue-400 aria-pressed:border-blue-400 aria-pressed:bg-blue-500/15 aria-pressed:text-blue-300"
+                    onClick={() => field.onChange(selected ? field.value.filter(v => v !== id) : [...field.value, id])}>
+                    {selected && <Check size={14} />}{label}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+
   // Guest gate: prevent guests from wasting time on the form
   if (!loading && user?.isGuest) {
     return (
       <div className="min-h-screen bg-background">
         <Header />
+        <GymBuddyNav />
         <div className="max-w-md mx-auto px-4 pt-16 text-center space-y-4">
-          <div className="text-5xl mb-4">🔒</div>
-          <h1 className="text-2xl font-bold">Account Required</h1>
+          <LockKeyhole className="mx-auto text-blue-400" size={40} />
+          <h2 className="text-2xl font-bold">Account Required</h2>
           <p className="text-muted-foreground">
-            GymBuddy requires a free account to save your profile and find workout partners.
+            Create a profile to meet real training partners. Your guest demo stays on this device.
           </p>
-          <div className="flex gap-3 justify-center pt-4">
-            <Button variant="outline" onClick={() => navigate('/dashboard')}>Go Back</Button>
-            <Button onClick={() => navigate('/auth')}>Sign Up Free</Button>
+          <div className="flex flex-wrap gap-3 justify-center pt-4">
+            <Button variant="outline" onClick={() => navigate('/gymbuddy/discover')}>Back to demo</Button>
+            <Button className="bg-blue-600 text-white hover:bg-blue-500" onClick={async () => {
+              await signOut();
+              navigate("/auth", { state: { from: "/gymbuddy/setup" } });
+            }}>Leave demo to sign in or join</Button>
           </div>
         </div>
       </div>
     );
   }
 
-  if (loading) {
+  if (loading || error) {
     return (
       <div className="min-h-screen bg-background">
         <Header />
-        <div className="flex items-center justify-center h-[60vh]">Loading profile...</div>
+        <GymBuddyNav />
+        <div className="flex items-center justify-center h-[60vh]">{loading ? "Loading profile…" : <Button variant="outline" onClick={refreshProfile}>Retry loading profile</Button>}</div>
       </div>
     );
   }
@@ -169,22 +200,15 @@ export default function GymBuddyProfileSetup() {
   return (
     <div className="min-h-screen bg-background pb-12">
       <Header />
-      
-      <div className="max-w-2xl mx-auto px-4 pt-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold">GymBuddy Profile</h1>
-          <p className="text-muted-foreground mt-2">
-            Set up your profile to find the perfect workout partner.
-          </p>
-        </div>
-
+      <GymBuddyNav />
+      <main className="mx-auto grid max-w-[1160px] items-start gap-6 px-4 sm:px-6 lg:grid-cols-[1fr_350px]">
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            {/* Basic Info */}
+          <form onSubmit={form.handleSubmit(onSubmit)} className="min-w-0 space-y-5">
+            {/* Your profile */}
             <Card>
               <CardHeader>
-                <CardTitle>Basic Info</CardTitle>
-                <CardDescription>How others will see you in GymBuddy.</CardDescription>
+                <CardTitle>Your profile</CardTitle>
+                <CardDescription>Introduce yourself to potential training partners.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <FormField
@@ -208,7 +232,8 @@ export default function GymBuddyProfileSetup() {
                       <FormLabel>Bio</FormLabel>
                       <FormControl>
                         <Textarea 
-                          placeholder="Short tagline about your fitness journey (max 150 chars)" 
+                          maxLength={150}
+                          placeholder="What do you enjoy training? What would you like to do together?"
                           className="resize-none"
                           {...field} 
                         />
@@ -302,62 +327,15 @@ export default function GymBuddyProfileSetup() {
                   )}
                 />
 
-                <FormField
-                  control={form.control}
-                  name="fitness_goals"
-                  render={() => (
-                    <FormItem>
-                      <div className="mb-4">
-                        <FormLabel>Fitness Goals *</FormLabel>
-                        <FormDescription>Select all that apply.</FormDescription>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        {fitnessGoals.map((item) => (
-                          <FormField
-                            key={item.id}
-                            control={form.control}
-                            name="fitness_goals"
-                            render={({ field }) => {
-                              return (
-                                <FormItem
-                                  key={item.id}
-                                  className="flex flex-row items-start space-x-3 space-y-0"
-                                >
-                                  <FormControl>
-                                    <Checkbox
-                                      checked={field.value?.includes(item.id)}
-                                      onCheckedChange={(checked) => {
-                                        return checked
-                                          ? field.onChange([...field.value, item.id])
-                                          : field.onChange(
-                                              field.value?.filter(
-                                                (value) => value !== item.id
-                                              )
-                                            )
-                                      }}
-                                    />
-                                  </FormControl>
-                                  <FormLabel className="font-normal cursor-pointer text-sm">
-                                    {item.label}
-                                  </FormLabel>
-                                </FormItem>
-                              )
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {renderChoices("fitness_goals", "Fitness goals", fitnessGoals)}
               </CardContent>
             </Card>
 
-            {/* Logistics & Preferences */}
+            {/* Where and when */}
             <Card>
               <CardHeader>
-                <CardTitle>Logistics & Preferences</CardTitle>
-                <CardDescription>Where and when do you train?</CardDescription>
+                <CardTitle>Where and when</CardTitle>
+                <CardDescription>Share a gym name or general area. Keep your home address private.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <FormField
@@ -374,53 +352,7 @@ export default function GymBuddyProfileSetup() {
                   )}
                 />
 
-                <FormField
-                  control={form.control}
-                  name="preferred_timings"
-                  render={() => (
-                    <FormItem>
-                      <div className="mb-4">
-                        <FormLabel>Preferred Timings *</FormLabel>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {preferredTimings.map((item) => (
-                          <FormField
-                            key={item.id}
-                            control={form.control}
-                            name="preferred_timings"
-                            render={({ field }) => {
-                              return (
-                                <FormItem
-                                  key={item.id}
-                                  className="flex flex-row items-start space-x-3 space-y-0"
-                                >
-                                  <FormControl>
-                                    <Checkbox
-                                      checked={field.value?.includes(item.id)}
-                                      onCheckedChange={(checked) => {
-                                        return checked
-                                          ? field.onChange([...field.value, item.id])
-                                          : field.onChange(
-                                              field.value?.filter(
-                                                (value) => value !== item.id
-                                              )
-                                            )
-                                      }}
-                                    />
-                                  </FormControl>
-                                  <FormLabel className="font-normal cursor-pointer text-sm">
-                                    {item.label}
-                                  </FormLabel>
-                                </FormItem>
-                              )
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {renderChoices("preferred_timings", "Training times", preferredTimings)}
 
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
@@ -491,12 +423,30 @@ export default function GymBuddyProfileSetup() {
               </CardContent>
             </Card>
 
-            <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
+            <Button type="submit" className="w-full rounded-xl bg-blue-600 text-white hover:bg-blue-500" size="lg" disabled={isSubmitting}>
               {isSubmitting ? "Saving..." : "Save Profile"}
             </Button>
           </form>
         </Form>
-      </div>
+        <aside className="space-y-4 rounded-2xl border bg-card p-5 [overflow-wrap:anywhere] lg:sticky lg:top-20">
+          <h2 className="text-sm font-semibold text-blue-400">Profile preview</h2>
+          <div>
+            <p className="text-xl font-bold">{preview.display_name.trim() || "Your name"}</p>
+            <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
+              <MapPin size={14} className="shrink-0" />{preview.gym_location || "Your gym or area"}
+            </p>
+          </div>
+          {preview.bio && <p className="text-sm text-slate-300">{preview.bio}</p>}
+          <div className="flex flex-wrap gap-2">
+            {[preview.experience_level, preview.workout_split, ...preview.fitness_goals, ...preview.preferred_timings]
+              .filter(Boolean).map(item => <span key={item} className="rounded-lg bg-muted px-2 py-1 text-sm">{trainingLabel(item)}</span>)}
+          </div>
+          <p className="border-t pt-4 text-sm text-muted-foreground">
+            {!preview.is_discoverable || preview.profile_visibility === "private" ? "Hidden from discovery" :
+              preview.profile_visibility === "gym_only" ? "Visible to people at your gym" : "Visible in discovery"}
+          </p>
+        </aside>
+      </main>
     </div>
   );
 }

@@ -39,6 +39,7 @@ export function PublicRoute({ children }: { children: ReactNode }) {
   if (isRecovery) {
     return <Navigate to={`/reset-password${window.location.search}${window.location.hash}`} replace />;
   }
+  if (user?.isGuest && location.pathname === "/auth") return <>{children}</>;
   if (user) return <Navigate to={getPostAuthDestination(location.state) || "/dashboard"} replace />;
   return <>{children}</>;
 }

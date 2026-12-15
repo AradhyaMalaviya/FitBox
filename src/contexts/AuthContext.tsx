@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { supabase } from '@/integrations/supabase/client';
 import type { Session } from '@supabase/supabase-js';
 import { signUpSchema, signInSchema } from '@/lib/authSchemas';
+import { useLocation } from 'react-router-dom';
 
 interface User {
   id: string; // Same as profileId for backwards compatibility
@@ -10,14 +11,16 @@ interface User {
   username: string;
   phoneNumber: string;
   isGuest: boolean;
+  guestSessionId?: string;
 }
 
 interface AuthContextType {
+  recovering: boolean;
   user: User | null;
   session: Session | null;
   authUserId: string | null;
   profileId: string | null;
-  signUp: (email: string, fullName: string, username: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  signUp: (email: string, fullName: string, username: string, password: string) => Promise<{ success: boolean; confirmationRequired?: boolean; error?: string }>;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
   continueAsGuest: (guestName: string) => void;
@@ -27,26 +30,35 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// The SDK clears the URL fragment before the lazy reset page may mount.
+let recoveryToken = (() => {
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  return window.location.pathname === '/reset-password' && hash.get('type') === 'recovery'
+    ? hash.get('access_token') : null;
+})();
+
 const fetchUserProfile = async (
   authUserId: string,
   userEmail?: string,
   metadata?: Record<string, unknown>
 ): Promise<User> => {
   // First attempt to query the profile row created by DB trigger
-  let { data: profile } = await supabase
+  const first = await supabase
     .from('profiles')
     .select('*')
     .eq('auth_user_id', authUserId)
     .maybeSingle();
 
-  // If missing immediately after signup, wait 250ms and retry once (DB trigger async timing)
-  if (!profile) {
+  // Retry once, but never insert after a failed read.
+  let profile = first.data;
+  if (first.error || !profile) {
     await new Promise((resolve) => setTimeout(resolve, 250));
     const retry = await supabase
       .from('profiles')
       .select('*')
       .eq('auth_user_id', authUserId)
       .maybeSingle();
+    if (retry.error) throw retry.error;
     profile = retry.data;
   }
 
@@ -61,9 +73,10 @@ const fetchUserProfile = async (
       .replace(/[^a-z0-9_-]/g, '');
     const cleanUsername = rawUsername || `user_${authUserId.slice(0, 8)}`;
 
-    const { data: newProfile } = await supabase
+    const { data: newProfile, error: insertError } = await supabase
       .from('profiles')
       .insert({
+        id: crypto.randomUUID(),
         auth_user_id: authUserId,
         username: cleanUsername,
         phone_number: (metadata?.phone_number as string) || null,
@@ -71,9 +84,8 @@ const fetchUserProfile = async (
       .select('*')
       .maybeSingle();
 
-    if (newProfile) {
-      profile = newProfile;
-    }
+    if (insertError) throw insertError;
+    profile = newProfile;
   }
 
   if (profile) {
@@ -87,99 +99,90 @@ const fetchUserProfile = async (
     };
   }
 
-  // Fallback if network or DB issue
-  console.warn('[AuthContext] Profile not found after retries, using fallback user');
-  return {
-    id: authUserId,
-    profileId: authUserId,
-    authUserId,
-    username: (metadata?.username as string) || userEmail?.split('@')[0] || 'User',
-    phoneNumber: '',
-    isGuest: false,
-  };
+  throw new Error('Missing profile');
 };
 
+function guestIdentity(name: string, guestSessionId: string = crypto.randomUUID()): User {
+  return {
+    id: 'guest', authUserId: 'guest', profileId: 'guest',
+    username: name.trim() || 'Athlete', phoneNumber: '', isGuest: true, guestSessionId,
+  };
+}
+
+function readGuest(): User | null {
+  try {
+    const stored = JSON.parse(localStorage.getItem('fitBoxUser') || 'null');
+    if (stored?.isGuest === true && typeof stored.username === 'string') {
+      return guestIdentity(stored.username, typeof stored.guestSessionId === 'string' ? stored.guestSessionId : 'legacy');
+    }
+  } catch {
+    // Ignore invalid guest data.
+  }
+  return null;
+}
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const { pathname } = useLocation();
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [profileError, setProfileError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [recoveryId, setRecoveryId] = useState<string | null>(null);
+
   useEffect(() => {
-    let isMounted = true;
-    let inFlightId: string | null = null;
+    let currentId: string | undefined;
+    let generation = 0;
+    // INITIAL_SESSION also runs on first load. Avoid competing getSession reads.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next);
+      if (event === 'PASSWORD_RECOVERY' || (recoveryToken && next?.access_token === recoveryToken)) {
+        setRecoveryId(next?.user.id ?? null);
+      } else if (!next || event === 'USER_UPDATED' || (currentId && currentId !== next.user.id)) {
+        setRecoveryId(null);
+      }
+      recoveryToken = null;
+      if (!next) {
+        generation++;
+        currentId = undefined;
+        setProfileError('');
+        setUser(event === 'INITIAL_SESSION' ? readGuest() : null);
+        setLoading(false);
+        return;
+      }
 
-    const handleUserSession = async (currentSession: Session | null) => {
-      setSession(currentSession);
-
-      if (currentSession?.user) {
-        const uid = currentSession.user.id;
-        if (inFlightId === uid) return;
-        inFlightId = uid;
-
+      const { id, email, user_metadata } = next.user;
+      if (currentId === id) return;
+      currentId = id;
+      const request = ++generation;
+      localStorage.removeItem('fitBoxUser');
+      setUser(null);
+      setProfileError('');
+      setLoading(true);
+      // Run database work outside the Supabase auth callback.
+      setTimeout(async () => {
+        if (request !== generation) return;
         try {
-          const loadedUser = await fetchUserProfile(
-            uid,
-            currentSession.user.email,
-            currentSession.user.user_metadata
-          );
-          if (isMounted) {
-            setUser(loadedUser);
-            localStorage.removeItem('fitBoxUser');
-          }
-        } catch (err) {
-          console.error('[AuthContext] Error loading user profile:', err);
+          const profile = await fetchUserProfile(id, email, user_metadata);
+          if (request === generation) setUser(profile);
+        } catch {
+          if (request === generation) setProfileError('Could not load your FitBox profile. Please retry.');
         } finally {
-          if (isMounted) {
-            setLoading(false);
-          }
-          inFlightId = null;
+          if (request === generation) setLoading(false);
         }
-      } else {
-        // No session: Check for guest user
-        const storedUser = localStorage.getItem('fitBoxUser');
-        if (storedUser) {
-          try {
-            const parsedUser = JSON.parse(storedUser);
-            if (parsedUser.isGuest) {
-              if (isMounted) {
-                setUser({
-                  ...parsedUser,
-                  profileId: parsedUser.profileId || 'guest',
-                  authUserId: parsedUser.authUserId || 'guest',
-                });
-              }
-            } else {
-              localStorage.removeItem('fitBoxUser');
-              if (isMounted) setUser(null);
-            }
-          } catch {
-            localStorage.removeItem('fitBoxUser');
-            if (isMounted) setUser(null);
-          }
-        } else {
-          if (isMounted) setUser(null);
-        }
-        if (isMounted) setLoading(false);
-      }
-    };
-
-    // Listen for auth state changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, currentSession) => {
-        handleUserSession(currentSession);
-      }
-    );
-
-    // Initial session check
-    supabase.auth.getSession().then(({ data: { session: existingSession } }) => {
-      handleUserSession(existingSession);
+      }, 0);
     });
-
+    const syncGuest = (event: StorageEvent) => {
+      if (!currentId && event.key === 'fitBoxUser') setUser(readGuest());
+    };
+    window.addEventListener('storage', syncGuest);
     return () => {
-      isMounted = false;
+      generation++;
+      window.removeEventListener('storage', syncGuest);
       subscription.unsubscribe();
     };
-  }, []);
+  }, [attempt]);
 
   const signUp = async (email: string, fullName: string, username: string, password: string) => {
     try {
@@ -203,6 +206,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         email: normalizedEmail,
         password,
         options: {
+          emailRedirectTo: window.location.origin + '/auth',
           data: {
             username: normalizedUsername,
             full_name: trimmedFullName,
@@ -223,10 +227,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           return { success: false, error: 'That username is already taken. Please choose a different username.' };
         }
         if (msg.includes('Database error saving new user')) {
-          return { success: false, error: 'Could not create account. That username or email may already be in use. Please try a different username or sign in.' };
+          return { success: false, error: 'Could not save your account. Try another username. If the problem continues, contact support.' };
         }
         if (msg === 'Failed to fetch') {
-          return { success: false, error: 'Network Error: Cannot connect to Supabase. Your project might be paused due to inactivity, or an adblocker (like Brave Shields) is blocking the request. Please check your Supabase dashboard to unpause it.' };
+          return { success: false, error: 'Could not connect to FitBox. Check your connection and try again.' };
         }
         return { success: false, error: msg };
       }
@@ -240,32 +244,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return { success: false, error: 'An account with that email already exists. Please sign in or use a different email.' };
       }
 
-      // If session was returned immediately (email confirmation disabled in Supabase)
-      if (authData.session) {
-        localStorage.removeItem('fitBoxUser');
-        return { success: true };
-      }
-
-      // Attempt auto sign-in
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: normalizedEmail,
-        password,
-      });
-
-      if (signInError) {
-        if (signInError.message.includes('Email not confirmed')) {
-          return { success: false, error: 'Account created! Please check your email to confirm your account before signing in.' };
-        }
-        return { success: false, error: 'Account created! Please proceed to the Sign In screen to log in with your credentials.' };
-      }
-
-      localStorage.removeItem('fitBoxUser');
-      return { success: true };
+      return { success: true, confirmationRequired: !authData.session };
     } catch (error) {
       console.error('Signup error:', error);
       const errorMessage = error instanceof Error ? error.message : 'Failed to sign up';
       if (errorMessage === 'Failed to fetch') {
-        return { success: false, error: 'Network Error: Cannot connect to Supabase. Your project might be paused due to inactivity, or an adblocker (like Brave Shields) is blocking the request. Please check your Supabase dashboard to unpause it.' };
+        return { success: false, error: 'Could not connect to FitBox. Check your connection and try again.' };
       }
       return { success: false, error: errorMessage };
     }
@@ -296,7 +280,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           return { success: false, error: 'Your email address has not been confirmed yet. Please check your inbox for the confirmation link.' };
         }
         if (msg === 'Failed to fetch') {
-          return { success: false, error: 'Network Error: Cannot connect to Supabase. Your project might be paused due to inactivity, or an adblocker (like Brave Shields) is blocking the request. Please check your Supabase dashboard to unpause it.' };
+          return { success: false, error: 'Could not connect to FitBox. Check your connection and try again.' };
         }
         return { success: false, error: msg };
       }
@@ -305,13 +289,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return { success: false, error: 'Failed to sign in. Please try again.' };
       }
 
-      localStorage.removeItem('fitBoxUser');
       return { success: true };
     } catch (error) {
       console.error('Signin error:', error);
       const errorMessage = error instanceof Error ? error.message : 'Failed to sign in';
       if (errorMessage === 'Failed to fetch') {
-        return { success: false, error: 'Network Error: Cannot connect to Supabase. Your project might be paused due to inactivity, or an adblocker (like Brave Shields) is blocking the request. Please check your Supabase dashboard to unpause it.' };
+        return { success: false, error: 'Could not connect to FitBox. Check your connection and try again.' };
       }
       return { success: false, error: errorMessage };
     }
@@ -333,7 +316,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           return {
             success: false,
             error:
-              'Network Error: Cannot connect to Supabase. Your project might be paused due to inactivity, or an adblocker (like Brave Shields) is blocking the request.',
+              'Could not connect to FitBox. Check your connection and try again.',
           };
         }
         return { success: false, error: error.message };
@@ -347,32 +330,41 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const continueAsGuest = (guestName: string) => {
-    const cleanGuestName = guestName.trim() || 'Athlete';
-    const guestUser: User = {
-      id: 'guest',
-      profileId: 'guest',
-      authUserId: 'guest',
-      username: cleanGuestName,
-      phoneNumber: '',
-      isGuest: true,
-    };
-
+    const guestUser = guestIdentity(guestName);
     setUser(guestUser);
     localStorage.setItem('fitBoxUser', JSON.stringify(guestUser));
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    if (session) {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    }
+    setProfileError('');
     setUser(null);
     setSession(null);
     localStorage.removeItem('fitBoxUser');
   };
 
-  const authUserId = session?.user?.id || (user?.isGuest ? 'guest' : user?.authUserId || null);
+  if (profileError && pathname !== '/reset-password') {
+    return (
+      <main className="min-h-screen grid place-content-center gap-4 p-6 text-center">
+        <p role="alert">{profileError}</p>
+        <button className="text-primary" onClick={() => {
+          setLoading(true);
+          setProfileError('');
+          setAttempt(value => value + 1);
+        }}>Retry</button>
+        <button onClick={() => signOut().catch(() => setProfileError('Sign out failed. Please try again.'))}>Sign Out</button>
+      </main>
+    );
+  }
+
+  const authUserId = user?.authUserId ?? null;
   const profileId = user?.profileId || null;
 
   return (
-    <AuthContext.Provider value={{ user, session, authUserId, profileId, signUp, signIn, resetPassword, continueAsGuest, signOut, loading }}>
+    <AuthContext.Provider value={{ recovering: !!recoveryId && recoveryId === session?.user.id, user, session: user ? session : null, authUserId, profileId, signUp, signIn, resetPassword, continueAsGuest, signOut, loading }}>
       {children}
     </AuthContext.Provider>
   );

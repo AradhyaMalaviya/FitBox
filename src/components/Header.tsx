@@ -52,6 +52,7 @@ export const Header = () => {
     );
   }
 
+  const inGymBuddy = location.pathname.startsWith("/gymbuddy");
   const navLinks = [
     { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
     { label: 'Exercises', path: '/exercises', icon: Compass },
@@ -78,7 +79,7 @@ export const Header = () => {
 
             <nav className="hidden 2xl:flex items-center gap-1">
               {navLinks.map(({ label, path, icon: Icon }) => {
-                const isActive = location.pathname === path || (path !== '/dashboard' && location.pathname.startsWith(path));
+                const isActive = location.pathname === path || (path !== '/dashboard' && location.pathname.startsWith(path === '/gymbuddy/discover' ? '/gymbuddy' : path));
                 return (
                   <Link
                     key={path}
@@ -100,7 +101,7 @@ export const Header = () => {
 
           {/* User Info & Actions */}
           <div className="flex min-w-0 items-center gap-3">
-            <span className="hidden max-w-44 truncate sm:inline text-sm font-medium text-foreground">
+            <span className={cn("hidden max-w-44 truncate sm:inline text-sm font-medium text-foreground", inGymBuddy && "2xl:hidden")}>
               Welcome, <span className="text-primary">{user.username}</span>
               {user.isGuest && <span className="text-muted-foreground text-xs ml-1.5">(Guest)</span>}
             </span>
@@ -139,7 +140,7 @@ export const Header = () => {
 
             <nav className="flex flex-col gap-1">
               {navLinks.map(({ label, path, icon: Icon }) => {
-                const isActive = location.pathname === path || (path !== '/dashboard' && location.pathname.startsWith(path));
+                const isActive = location.pathname === path || (path !== '/dashboard' && location.pathname.startsWith(path === '/gymbuddy/discover' ? '/gymbuddy' : path));
                 return (
                   <Link
                     key={path}

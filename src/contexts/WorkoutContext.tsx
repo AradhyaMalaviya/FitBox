@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -87,10 +88,16 @@ function createExerciseLog(
 }
 
 export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
+  const owner = user?.isGuest ? `guest:${user.guestSessionId}` : user?.authUserId ?? 'signed-out';
+  return <WorkoutState key={owner} storageKey={`fitbox:activeWorkout:${owner}`}>{children}</WorkoutState>;
+};
+
+function WorkoutState({ children, storageKey }: { children: React.ReactNode; storageKey: string }) {
   const navigate = useNavigate();
   const [activeWorkout, setActiveWorkout] = useState<ActiveWorkout | null>(() => {
     try {
-      const saved = localStorage.getItem('fitbox:activeWorkout');
+      const saved = localStorage.getItem(storageKey);
       if (!saved) return null;
       const parsed = JSON.parse(saved);
       const startedAt = new Date(parsed.startedAt);
@@ -110,14 +117,14 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     try {
       if (activeWorkout) {
-        localStorage.setItem('fitbox:activeWorkout', JSON.stringify(activeWorkout));
+        localStorage.setItem(storageKey, JSON.stringify(activeWorkout));
       } else {
-        localStorage.removeItem('fitbox:activeWorkout');
+        localStorage.removeItem(storageKey);
       }
     } catch (error) {
       console.warn('Failed to persist workout:', error);
     }
-  }, [activeWorkout]);
+  }, [activeWorkout, storageKey]);
 
   // Timer logic
   const isWorkoutActive = !!activeWorkout;

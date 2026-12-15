@@ -57,23 +57,7 @@ export interface MockWorkoutSet {
   completed: boolean;
 }
 
-export interface MockGymBuddyProfile {
-  id: string;
-  display_name: string;
-  bio: string;
-  fitness_goals: string[];
-  workout_split: 'push_pull_legs' | 'full_body' | 'upper_lower' | 'bro_split' | 'athletic' | 'cardio_focused';
-  experience_level: 'beginner' | 'intermediate' | 'advanced';
-  preferred_timings: string[];
-  gym_location: string;
-  gender: string;
-  age_range_min: number;
-  age_range_max: number;
-  is_discoverable: boolean;
-  profile_visibility: string;
-  avatar_url: string;
-  created_at: string;
-}
+export type MockGymBuddyProfile = GymBuddyProfile;
 
 export interface MockSwipe {
   id: string;
@@ -120,255 +104,255 @@ export const INITIAL_GYMBUDDY_PROFILES: MockGymBuddyProfile[] = [
     id: 'buddy-1',
     display_name: 'Aarav Sharma',
     bio: 'PPL lifter pushing heavy volume at Cult Fit HSR. Looking for a serious leg day partner!',
-    fitness_goals: ['Hypertrophy', 'Strength'],
+    fitness_goals: ['muscle_gain', 'strength'],
     workout_split: 'push_pull_legs',
     experience_level: 'intermediate',
-    preferred_timings: ['Morning', '6:00 AM - 8:00 AM'],
+    preferred_timings: ['early_morning'],
     gym_location: 'Cult Fit, HSR Layout, Bengaluru',
-    gender: 'Male',
+    gender: 'male',
     age_range_min: 22,
     age_range_max: 28,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-1.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-2',
     display_name: 'Priya Patel',
     bio: 'Athletic functional training & powerlifting. 5 AM club at Gold Gym Koramangala!',
-    fitness_goals: ['Strength', 'Athletic Performance'],
+    fitness_goals: ['strength', 'endurance'],
     workout_split: 'upper_lower',
     experience_level: 'advanced',
-    preferred_timings: ['Morning', '5:30 AM - 7:00 AM'],
+    preferred_timings: ['early_morning'],
     gym_location: 'Gold Gym, Koramangala, Bengaluru',
-    gender: 'Female',
+    gender: 'female',
     age_range_min: 24,
     age_range_max: 30,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-2.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-3',
     display_name: 'Rohan Verma',
     bio: 'Bro split fan. Arm day every Friday. Let us hit PRs together!',
-    fitness_goals: ['Bulk', 'Hypertrophy'],
+    fitness_goals: ['muscle_gain'],
     workout_split: 'bro_split',
     experience_level: 'intermediate',
-    preferred_timings: ['Evening', '7:00 PM - 9:00 PM'],
+    preferred_timings: ['evening'],
     gym_location: 'Fitness First, Indiranagar, Bengaluru',
-    gender: 'Male',
+    gender: 'male',
     age_range_min: 20,
     age_range_max: 26,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-3.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-4',
     display_name: 'Ananya Iyer',
     bio: 'Full body strength & mobility enthusiast. Always down for post-workout protein smoothie.',
-    fitness_goals: ['Endurance', 'Flexibility'],
+    fitness_goals: ['endurance', 'flexibility'],
     workout_split: 'full_body',
     experience_level: 'beginner',
-    preferred_timings: ['Flexible'],
+    preferred_timings: ['flexible'],
     gym_location: 'Snap Fitness, Whitefield, Bengaluru',
-    gender: 'Female',
+    gender: 'female',
     age_range_min: 21,
     age_range_max: 27,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-4.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-5',
     display_name: 'Vikram Singh',
     bio: 'Powerlifter squatting 200kg+. Need a reliable spotter for heavy bench & deadlifts.',
-    fitness_goals: ['Strength', 'Powerlifting'],
+    fitness_goals: ['strength'],
     workout_split: 'push_pull_legs',
     experience_level: 'advanced',
-    preferred_timings: ['Evening', '6:30 PM - 8:30 PM'],
+    preferred_timings: ['evening'],
     gym_location: 'Cult Fit, HSR Layout, Bengaluru',
-    gender: 'Male',
+    gender: 'male',
     age_range_min: 25,
     age_range_max: 32,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-5.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-6',
     display_name: 'Sneha Kulkarni',
-    bio: 'HIIT & cardio hybrid training. Preparing for 10k marathon while building lean muscle.',
-    fitness_goals: ['Cardio', 'Fat Loss'],
+    bio: 'HIIT & cardio hybrid training. Preparing for a 10K while building lean muscle.',
+    fitness_goals: ['endurance', 'fat_loss'],
     workout_split: 'cardio_focused',
     experience_level: 'intermediate',
-    preferred_timings: ['Morning', '6:30 AM - 7:30 AM'],
+    preferred_timings: ['early_morning'],
     gym_location: 'Gold Gym, Jayanagar, Bengaluru',
-    gender: 'Female',
+    gender: 'female',
     age_range_min: 23,
     age_range_max: 29,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-6.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-7',
     display_name: 'Kabir Mehta',
     bio: 'Calisthenics & weighted dips addict. Training at Cubbon Park outdoors & local gym.',
-    fitness_goals: ['Athletic Performance', 'Hypertrophy'],
+    fitness_goals: ['endurance', 'muscle_gain'],
     workout_split: 'athletic',
     experience_level: 'intermediate',
-    preferred_timings: ['Flexible'],
+    preferred_timings: ['flexible'],
     gym_location: 'Anytime Fitness, MG Road, Bengaluru',
-    gender: 'Male',
+    gender: 'male',
     age_range_min: 22,
     age_range_max: 27,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-7.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-8',
     display_name: 'Diya Nambiar',
     bio: 'Upper/Lower split focus with emphasis on posterior chain. Let us get disciplined!',
-    fitness_goals: ['Hypertrophy', 'Strength'],
+    fitness_goals: ['muscle_gain', 'strength'],
     workout_split: 'upper_lower',
     experience_level: 'intermediate',
-    preferred_timings: ['Evening', '5:30 PM - 7:00 PM'],
+    preferred_timings: ['evening'],
     gym_location: 'Cult Fit, Bellandur, Bengaluru',
-    gender: 'Female',
+    gender: 'female',
     age_range_min: 24,
     age_range_max: 30,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-8.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-9',
     display_name: 'Siddharth Rao',
     bio: 'Strict PPL program. Track macros carefully & push progressive overload every session.',
-    fitness_goals: ['Bulk', 'Hypertrophy'],
+    fitness_goals: ['muscle_gain'],
     workout_split: 'push_pull_legs',
     experience_level: 'intermediate',
-    preferred_timings: ['Morning', '7:00 AM - 8:30 AM'],
+    preferred_timings: ['early_morning'],
     gym_location: 'Fitness First, Indiranagar, Bengaluru',
-    gender: 'Male',
+    gender: 'male',
     age_range_min: 23,
     age_range_max: 29,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-9.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-10',
     display_name: 'Rhea Deshmukh',
     bio: 'Full body strength workouts 3x a week. Consistent and focused training sessions.',
-    fitness_goals: ['General Fitness', 'Recomposition'],
+    fitness_goals: ['general_fitness', 'strength'],
     workout_split: 'full_body',
     experience_level: 'beginner',
-    preferred_timings: ['Evening', '6:00 PM - 7:30 PM'],
+    preferred_timings: ['evening'],
     gym_location: 'Gold Gym, Koramangala, Bengaluru',
-    gender: 'Female',
+    gender: 'female',
     age_range_min: 22,
     age_range_max: 28,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-10.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-11',
     display_name: 'Arjun Das',
     bio: 'Hybrid athlete combining heavy compound lifts with sprint conditioning.',
-    fitness_goals: ['Athletic Performance', 'Conditioning'],
+    fitness_goals: ['endurance', 'general_fitness'],
     workout_split: 'athletic',
     experience_level: 'advanced',
-    preferred_timings: ['Morning', '6:00 AM - 7:30 AM'],
+    preferred_timings: ['early_morning'],
     gym_location: 'Cult Fit, HSR Layout, Bengaluru',
-    gender: 'Male',
+    gender: 'male',
     age_range_min: 26,
     age_range_max: 33,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-11.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-12',
     display_name: 'Kavya Reddy',
     bio: 'PPL routine focusing on glute & hamstrings hypertrophy. Looking for workout partner.',
-    fitness_goals: ['Hypertrophy', 'Tone'],
+    fitness_goals: ['muscle_gain', 'general_fitness'],
     workout_split: 'push_pull_legs',
     experience_level: 'intermediate',
-    preferred_timings: ['Evening', '7:00 PM - 8:30 PM'],
+    preferred_timings: ['evening'],
     gym_location: 'Snap Fitness, Whitefield, Bengaluru',
-    gender: 'Female',
+    gender: 'female',
     age_range_min: 23,
     age_range_max: 29,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-12.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-13',
     display_name: 'Manish Pandey',
     bio: 'Classic 5-day bro split. Biceps, triceps, chest, back, legs. Old school lifting.',
-    fitness_goals: ['Bulk', 'Strength'],
+    fitness_goals: ['muscle_gain', 'strength'],
     workout_split: 'bro_split',
     experience_level: 'intermediate',
-    preferred_timings: ['Morning', '6:30 AM - 8:00 AM'],
+    preferred_timings: ['early_morning'],
     gym_location: 'Cult Fit, Bellandur, Bengaluru',
-    gender: 'Male',
+    gender: 'male',
     age_range_min: 24,
     age_range_max: 30,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-13.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-14',
     display_name: 'Tara Kapoor',
     bio: 'Cardio & core split. High energy HIIT & endurance training.',
-    fitness_goals: ['Fat Loss', 'Endurance'],
+    fitness_goals: ['fat_loss', 'endurance'],
     workout_split: 'cardio_focused',
     experience_level: 'beginner',
-    preferred_timings: ['Flexible'],
+    preferred_timings: ['flexible'],
     gym_location: 'Gold Gym, Jayanagar, Bengaluru',
-    gender: 'Female',
+    gender: 'female',
     age_range_min: 20,
     age_range_max: 25,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-14.webp',
     created_at: new Date().toISOString(),
   },
   {
     id: 'buddy-15',
     display_name: 'Nikhil Roy',
     bio: 'Upper/Lower body split focused on progressive overload and form precision.',
-    fitness_goals: ['Strength', 'Hypertrophy'],
+    fitness_goals: ['strength', 'muscle_gain'],
     workout_split: 'upper_lower',
     experience_level: 'advanced',
-    preferred_timings: ['Evening', '6:00 PM - 7:30 PM'],
+    preferred_timings: ['evening'],
     gym_location: 'Anytime Fitness, MG Road, Bengaluru',
-    gender: 'Male',
+    gender: 'male',
     age_range_min: 27,
     age_range_max: 34,
     is_discoverable: true,
     profile_visibility: 'public',
-    avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=400',
+    avatar_url: '/images/gymbuddy/buddy-15.webp',
     created_at: new Date().toISOString(),
   }
 ];
@@ -441,9 +425,13 @@ export function isOfflineError(err: unknown): boolean {
 
 // ─── Profile helpers ─────────────────────────────────────────────────────────
 
+const demoIds = new Set(INITIAL_GYMBUDDY_PROFILES.map(p => p.id));
+
 /** Get all locally cached GymBuddy profiles. */
 export function getLocalProfiles(): GymBuddyProfile[] {
-  return getStorageItem<GymBuddyProfile[]>(STORAGE_KEYS.GYMBUDDY_PROFILES, []);
+  // Refresh bundled demo profiles even for browsers with an older seed.
+  const cached = getStorageItem<GymBuddyProfile[]>(STORAGE_KEYS.GYMBUDDY_PROFILES, []);
+  return [...INITIAL_GYMBUDDY_PROFILES, ...cached.filter(p => !demoIds.has(p.id))];
 }
 
 /** Get a single GymBuddy profile by ID from local cache. */
@@ -488,8 +476,9 @@ export function ensureLocalProfile(userId: string, displayName: string): GymBudd
   return defaultProfile;
 }
 
-/** Remove a guest GymBuddy profile and its local social data. */
+/** Remove a cached GymBuddy profile and its local social data. */
 export function deleteLocalGymBuddyProfile(userId: string): void {
+  localStorage.removeItem("fitbox_gymbuddy_saved_" + userId);
   const profiles = getLocalProfiles().filter((profile) => profile.id !== userId);
   setStorageItem(STORAGE_KEYS.GYMBUDDY_PROFILES, profiles);
 
@@ -538,11 +527,17 @@ export function recordLocalSwipe(
   swiperId: string,
   targetId: string,
   direction: 'right' | 'left',
-): { match: boolean } {
+): { match: boolean; matchId?: string } {
   const swipes = getLocalSwipes();
+  const demo = swiperId === 'guest' && demoIds.has(targetId);
+  if (swiperId === 'guest' && !demo) throw new Error('This profile is unavailable in the demo.');
 
-  // Avoid duplicates
-  if (!swipes.find((s) => s.swiper_id === swiperId && s.target_id === targetId)) {
+  // A concurrent tab may already have recorded the choice.
+  const existingSwipe = swipes.find(s => s.swiper_id === swiperId && s.target_id === targetId);
+  if (demo && existingSwipe && existingSwipe.direction !== direction) {
+    throw new Error("You already chose an action for this profile. Refresh to see your partners.");
+  }
+  if (!existingSwipe) {
     swipes.push({
       id: `swipe-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       swiper_id: swiperId,
@@ -559,28 +554,36 @@ export function recordLocalSwipe(
   const mutual = swipes.find(
     (s) => s.swiper_id === targetId && s.target_id === swiperId && s.direction === 'right',
   );
-  if (!mutual) return { match: false };
+  if (!demo && !mutual) return { match: false };
 
   // Create the match
   const matches = getLocalMatches();
-  const exists = matches.find(
+  let match = matches.find(
     (m) =>
       (m.user1_id === swiperId && m.user2_id === targetId) ||
       (m.user1_id === targetId && m.user2_id === swiperId),
   );
-  if (!exists) {
+  if (!match) {
     const user1 = swiperId < targetId ? swiperId : targetId;
     const user2 = swiperId < targetId ? targetId : swiperId;
-    matches.push({
+    match = {
       id: `match-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       user1_id: user1,
       user2_id: user2,
       matched_at: new Date().toISOString(),
       shared_streak: 0,
-    });
+    };
+    matches.push(match);
     setStorageItem(STORAGE_KEYS.GYMBUDDY_MATCHES, matches);
   }
-  return { match: true };
+  return { match: true, matchId: match.id };
+}
+
+/** Allow replaying skipped demo cards without touching matches or account data. */
+export function restoreDemoSkips() {
+  setStorageItem(STORAGE_KEYS.GYMBUDDY_SWIPES, getLocalSwipes().filter(
+    s => s.swiper_id !== 'guest' || s.direction !== 'left' || !demoIds.has(s.target_id),
+  ));
 }
 
 // ─── Candidate helpers ───────────────────────────────────────────────────────
@@ -594,7 +597,8 @@ export function getLocalCandidates(userId: string, userProfile: GymBuddyProfile)
   );
 
   const candidates = profiles.filter(
-    (p) => p.id !== userId && p.is_discoverable && !swipedIds.has(p.id),
+    (p) => p.id !== userId && p.id !== 'guest' && demoIds.has(p.id) === (userId === 'guest')
+      && p.is_discoverable && p.profile_visibility === 'public' && !swipedIds.has(p.id),
   );
 
   return candidates

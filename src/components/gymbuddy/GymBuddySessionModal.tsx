@@ -42,8 +42,8 @@ export function GymBuddySessionModal({ matchId, partnerName, isOpen, onClose }: 
     try {
       await logSession(date, notes);
       toast({
-        title: "Session logged!",
-        description: `Your workout with ${partnerName} has been recorded. Keep the streak alive! 🔥`,
+        title: "Session logged with " + partnerName,
+        duration: 2000,
       });
       onClose();
       // Reset form
@@ -62,7 +62,7 @@ export function GymBuddySessionModal({ matchId, partnerName, isOpen, onClose }: 
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="max-h-[90dvh] max-w-[min(94vw,425px)] overflow-auto rounded-2xl">
         <DialogHeader>
           <DialogTitle>Log Session Together</DialogTitle>
           <DialogDescription>
@@ -71,11 +71,12 @@ export function GymBuddySessionModal({ matchId, partnerName, isOpen, onClose }: 
         </DialogHeader>
         <div className="grid gap-4 py-4">
           <div className="space-y-2">
-            <label className="text-sm font-medium">Session Date</label>
+            <label htmlFor="session-date" className="text-sm font-medium">Session Date</label>
             <Popover>
               <PopoverTrigger asChild>
                 <Button
-                  variant={"outline"}
+                  id="session-date"
+                  variant="outline"
                   className={cn(
                     "w-full justify-start text-left font-normal",
                     !date && "text-muted-foreground"
@@ -97,8 +98,8 @@ export function GymBuddySessionModal({ matchId, partnerName, isOpen, onClose }: 
             </Popover>
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium">Notes (Optional)</label>
-            <Textarea 
+            <label htmlFor="session-notes" className="text-sm font-medium">Notes (Optional)</label>
+            <Textarea id="session-notes"
               placeholder="What did you train? e.g. Heavy push day, hit PR on bench!"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -106,11 +107,11 @@ export function GymBuddySessionModal({ matchId, partnerName, isOpen, onClose }: 
             />
           </div>
         </div>
-        <DialogFooter>
+        <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={isSubmitting || !date}>
+          <Button className="bg-blue-600 text-white hover:bg-blue-500" onClick={handleSubmit} disabled={isSubmitting || !date}>
             {isSubmitting ? (
               <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
             ) : (

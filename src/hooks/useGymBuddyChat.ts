@@ -216,13 +216,12 @@ export function useGymBuddyChat(matchId: string) {
         .single();
 
       if (error) throw error;
-      return data;
+      const message = data as GymBuddyMessage;
+      // The realtime echo may precede this response or be delayed.
+      setMessages(prev => prev.some(m => m.id === message.id) ? prev : [...prev, message]);
+      return message;
     } catch (err) {
-      if (isOfflineError(err)) {
-        const localMsg = recordLocalMessage(matchId, activeAuthUserId, content.trim());
-        setMessages((prev) => [...prev, localMsg]);
-        return localMsg;
-      }
+      if (isOfflineError(err)) throw new Error('Reconnect and try sending again.');
       console.error('Failed to send message:', err);
       throw err;
     }

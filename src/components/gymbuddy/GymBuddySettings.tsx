@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { GymBuddyNav } from "@/components/gymbuddy/GymBuddyNav";
 import { Header } from "@/components/Header";
 import { useGymBuddy } from "@/hooks/useGymBuddy";
 import { ProfileVisibility } from "@/lib/gymBuddyTypes";
@@ -32,7 +33,7 @@ import { deleteLocalGymBuddyProfile } from "@/lib/mockDatabase";
 import { Loader2, Settings, UserX, Edit } from "lucide-react";
 
 export function GymBuddySettings() {
-  const { profile, loading, saveProfile, refreshProfile } = useGymBuddy();
+  const { profile, loading, saveProfile, error, refreshProfile } = useGymBuddy();
   const { user, authUserId } = useAuth();
   const activeAuthUserId = authUserId || user?.authUserId || user?.id;
 
@@ -99,7 +100,7 @@ export function GymBuddySettings() {
         description: "Your GymBuddy profile has been removed.",
       });
       
-      await refreshProfile();
+      deleteLocalGymBuddyProfile(activeAuthUserId);
       navigate("/dashboard");
     } catch (error: unknown) {
       toast({
@@ -111,12 +112,13 @@ export function GymBuddySettings() {
     }
   };
 
-  if (loading) {
+  if (loading || error) {
     return (
       <div className="min-h-screen bg-background">
         <Header />
+        <GymBuddyNav />
         <div className="flex items-center justify-center h-[60vh]">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          {loading ? <Loader2 className="w-8 h-8 animate-spin text-primary" /> : <Button variant="outline" onClick={refreshProfile}>Retry loading settings</Button>}
         </div>
       </div>
     );
@@ -126,6 +128,7 @@ export function GymBuddySettings() {
     return (
       <div className="min-h-screen bg-background">
         <Header />
+        <GymBuddyNav />
         <div className="max-w-2xl mx-auto px-4 py-16 text-center">
           <Settings className="w-16 h-16 text-muted-foreground mx-auto mb-6" />
           <h2 className="text-2xl font-bold mb-4">No GymBuddy Profile</h2>
@@ -143,21 +146,10 @@ export function GymBuddySettings() {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      
-      <main className="max-w-2xl mx-auto px-4 py-8">
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold">GymBuddy Settings</h1>
-            <p className="text-muted-foreground mt-2">
-              Manage your privacy, discoverability, and profile data.
-            </p>
-          </div>
-          <Button variant="outline" onClick={() => navigate('/gymbuddy/matches')}>
-            Back to Matches
-          </Button>
-        </div>
-
+      <GymBuddyNav />
+      <main className="max-w-2xl mx-auto px-4 pb-8">
         <div className="space-y-6">
+          {user?.isGuest && <p className="text-center text-sm text-amber-300">Demo settings apply only on this device. Your guest profile is never public.</p>}
           <Card>
             <CardHeader>
               <CardTitle>Discovery & Privacy</CardTitle>
@@ -170,10 +162,11 @@ export function GymBuddySettings() {
                 <div className="space-y-0.5">
                   <Label className="text-base">Show me in GymBuddy Discovery</Label>
                   <p className="text-sm text-muted-foreground">
-                    Disabling this will hide you from new users immediately. Existing matches are preserved.
+                    Save with this off to hide your profile from new partners. Existing matches are preserved.
                   </p>
                 </div>
                 <Switch
+                  aria-label="Show me in GymBuddy Discovery"
                   checked={isDiscoverable}
                   onCheckedChange={setIsDiscoverable}
                 />
@@ -182,7 +175,7 @@ export function GymBuddySettings() {
               <div className="space-y-2">
                 <Label>Profile Visibility</Label>
                 <Select value={visibility} onValueChange={setVisibility}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Profile visibility">
                     <SelectValue placeholder="Select visibility" />
                   </SelectTrigger>
                   <SelectContent>
@@ -192,12 +185,12 @@ export function GymBuddySettings() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Adjust who can view your full profile details when matched.
+                  Choose who can find you in discovery. Private profiles stay hidden even when discovery is on.
                 </p>
               </div>
             </CardContent>
             <CardFooter className="border-t bg-muted/20 px-6 py-4 flex justify-end">
-              <Button onClick={handleSave} disabled={isSaving}>
+              <Button className="bg-blue-600 text-white hover:bg-blue-500" onClick={handleSave} disabled={isSaving}>
                 {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Save Changes
               </Button>
@@ -208,7 +201,7 @@ export function GymBuddySettings() {
             <CardHeader>
               <CardTitle>Profile Data</CardTitle>
               <CardDescription>
-                Update your workout preferences or permanently delete your matchmaking data.
+                Edit your preferences or delete your GymBuddy profile.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col sm:flex-row gap-4">
@@ -232,7 +225,7 @@ export function GymBuddySettings() {
                   <AlertDialogHeader>
                     <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      This action cannot be undone. This will permanently delete your GymBuddy profile, all your matches, messages, and session logs. This will not affect your main FitBox account.
+                      {user?.isGuest ? "This removes your demo profile, matches, messages and workouts on this device." : "This deletes your GymBuddy profile. Your FitBox account will stay active."}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

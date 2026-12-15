@@ -8,3 +8,21 @@ verify_jwt = true
 
 [functions.project-assistant]
 verify_jwt = false
+
+[auth]
+additional_redirect_urls = [
+  "https://12447993-e2b0-4dae-a52f-ceecc07f2345.lovableproject.com/**",
+  "https://aradhya-folio-showcase.lovable.app/**",
+  "https://art-decoder-tool.lovable.app/**",
+  "https://bd7d1bf9-eb74-4f39-890a-c7e4774ad05f.lovableproject.com/**",
+  "https://id-preview--12447993-e2b0-4dae-a52f-ceecc07f2345.lovable.app/**",
+  "https://id-preview--bd7d1bf9-eb74-4f39-890a-c7e4774ad05f.lovable.app/**",
+  "https://preview--aradhya-folio-showcase.lovable.app/**",
+  "https://preview--art-decoder-tool.lovable.app/**",
+  "https://fitbox-aradhyas-projects-0e41b236.vercel.app/",
+  "https://fitbox-aradhyas-projects-0e41b236.vercel.app/**",
+  "https://fitbox-*-aradhyas-projects-0e41b236.vercel.app",
+  "https://fitbox-*-aradhyas-projects-0e41b236.vercel.app/**",
+  "https://fitbox-cto.pages.dev/auth",
+  "https://fitbox-cto.pages.dev/reset-password",
+]

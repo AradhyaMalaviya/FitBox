@@ -1,83 +1,52 @@
 import { useEffect } from "react";
-import { GymBuddyProfile } from "@/lib/gymBuddyTypes";
+import { MessageCircle, UsersRound } from "lucide-react";
+import confetti from "canvas-confetti";
+import type { GymBuddyProfile } from "@/lib/gymBuddyTypes";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { MessageCircle } from "lucide-react";
-import confetti from "canvas-confetti";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-interface GymBuddyMatchOverlayProps {
+interface Props {
   currentUser: GymBuddyProfile;
   partner: GymBuddyProfile;
   onClose: () => void;
   onMessage: () => void;
 }
 
-export function GymBuddyMatchOverlay({ currentUser, partner, onClose, onMessage }: GymBuddyMatchOverlayProps) {
+export function GymBuddyMatchOverlay({ currentUser, partner, onClose, onMessage }: Props) {
+  const demo = currentUser.id === "guest";
   useEffect(() => {
-    // Haptic feedback
-    if (typeof window !== "undefined" && navigator.vibrate) {
-      navigator.vibrate([15, 30, 15, 30]);
-    }
-    
-    // Confetti burst
-    const duration = 3000;
-    const end = Date.now() + duration;
-    let animationId: number;
-
-    const frame = () => {
-      confetti({
-        particleCount: 5,
-        angle: 60,
-        spread: 55,
-        origin: { x: 0 },
-        colors: ['#22c55e', '#f97316', '#3b82f6']
-      });
-      confetti({
-        particleCount: 5,
-        angle: 120,
-        spread: 55,
-        origin: { x: 1 },
-        colors: ['#22c55e', '#f97316', '#3b82f6']
-      });
-
-      if (Date.now() < end) {
-        animationId = requestAnimationFrame(frame);
-      }
-    };
-    frame();
-
-    return () => {
-      cancelAnimationFrame(animationId);
-    };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    navigator.vibrate?.(30);
+    confetti({ particleCount: 80, spread: 95, origin: { y: 0.55 }, zIndex: 100, colors: ["#34d399", "#60a5fa", "#fbbf24"] });
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-md animate-in fade-in duration-300">
-      <div className="text-center p-6 max-w-md w-full">
-        <h1 className="text-5xl font-black text-primary mb-2 transform -rotate-2">It's a Match! 🎉</h1>
-        <p className="text-xl text-muted-foreground mb-12">You and {partner.display_name} have liked each other.</p>
-        
-        <div className="flex justify-center items-center gap-6 mb-12">
-          <Avatar className="w-32 h-32 border-4 border-primary shadow-2xl bg-muted z-10">
-            <AvatarImage src={currentUser.avatar_url} />
-            <AvatarFallback className="text-4xl text-primary font-bold">{(currentUser.display_name || '').substring(0,2).toUpperCase()}</AvatarFallback>
-          </Avatar>
-          <Avatar className="w-32 h-32 border-4 border-primary shadow-2xl bg-muted z-10">
-            <AvatarImage src={partner.avatar_url} />
-            <AvatarFallback className="text-4xl text-primary font-bold">{(partner.display_name || '').substring(0,2).toUpperCase()}</AvatarFallback>
-          </Avatar>
+    <Dialog open onOpenChange={value => { if (!value) onClose(); }}>
+      <DialogContent className="max-w-[min(92vw,25rem)] rounded-2xl bg-card p-7">
+        <div className="flex items-center justify-center pt-3">
+          {[currentUser, partner].map((p, index) => (
+            <div key={p.id} className="flex items-center">
+              {index === 1 && <UsersRound className="relative z-10 -mx-2 size-10 rounded-full bg-blue-600 p-2" />}
+              <Avatar className="size-24 border-2 border-blue-400">
+                <AvatarImage src={p.avatar_url} className="object-cover" />
+                <AvatarFallback className="text-xl">{p.display_name.slice(0, 2).toUpperCase()}</AvatarFallback>
+              </Avatar>
+            </div>
+          ))}
         </div>
-
-        <div className="space-y-4 relative z-10">
-          <Button size="lg" className="w-full text-lg h-14 rounded-full shadow-lg" onClick={onMessage}>
-            <MessageCircle className="mr-2 h-5 w-5" />
-            Start Chatting
-          </Button>
-          <Button variant="ghost" size="lg" className="w-full rounded-full" onClick={onClose}>
-            Keep Swiping
-          </Button>
-        </div>
-      </div>
-    </div>
+        <DialogHeader className="sm:text-center">
+          <DialogTitle className="text-3xl">{demo ? "Demo match!" : "It’s a match!"}</DialogTitle>
+          <DialogDescription className="[overflow-wrap:anywhere]">
+            {demo ? "Try a practice chat with " + partner.display_name + ". Messages stay on this device." :
+              "You and " + partner.display_name + " both want to train together."}
+          </DialogDescription>
+        </DialogHeader>
+        <Button className="h-12 rounded-xl bg-blue-600 text-white hover:bg-blue-500" onClick={onMessage}>
+          <MessageCircle /> Start chatting
+        </Button>
+        <button className="py-1 text-sm text-muted-foreground hover:text-white" onClick={onClose}>Keep browsing</button>
+      </DialogContent>
+    </Dialog>
   );
 }

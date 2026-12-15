@@ -133,8 +133,9 @@ test("Navigation: Header includes responsive nav links; GymBuddy has escape path
   assert(header.includes("/gymbuddy/discover"), "Link to GymBuddy");
 
   const discover = fs.readFileSync(path.join(rootDir, "src/pages/GymBuddyDiscover.tsx"), "utf8");
-  assert(discover.includes("navigate('/dashboard')"), "Discover has dashboard return link");
-  assert(discover.includes("navigate('/gymbuddy/matches')"), "Discover has matches link");
+  const buddyNav = fs.readFileSync(path.join(rootDir, "src/components/gymbuddy/GymBuddyNav.tsx"), "utf8");
+  assert(discover.includes("<GymBuddyNav") && buddyNav.includes('to="/dashboard"'), "Discover has dashboard return link");
+  assert(buddyNav.includes('path: "/gymbuddy/matches"') && buddyNav.includes("to={path}"), "Discover has matches link");
 });
 
 // 10. Test Dead Code Removal Verification
@@ -332,5 +333,3 @@ if (failed > 0) {
 } else {
   console.log(`🎉 All ${passed} verification suites passed with flying colors!\n`);
 }
-
-

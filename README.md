@@ -6,9 +6,17 @@ FitBox is a fitness and nutrition web app built around how people in India eat a
 
 **[Open FitBox](https://fitbox-cto.pages.dev/)** · [Try your first workout](#try-your-first-workout) · [Explore the features](#what-you-can-do) · [Run locally](#run-locally)
 
+## Choose how to start
+
+[Open the new entry screen](https://fitbox-cto.pages.dev/auth) on your phone or computer. The coach and project assistant appear after you enter FitBox.
+
+- **Continue as Guest** to try the muscle map, log a workout or explore GymBuddy with fictional partners. Enter a display name. You can return to Sign In later.
+- **Sign Up** with your email, name, username and password to save workouts to your profile. If FitBox asks you to confirm your email, follow the link in your inbox.
+- **Sign In** to return to the page you wanted. If you forgot your password, choose **Forgot password?** and open the latest link in your inbox. If your profile fails to load, choose **Retry**.
+
 ## Full walkthrough
 
-Follow a chest-day session from picking a muscle and filtering by equipment to logging 40 kg for 10 reps and saving the workout. The second half covers recovery, Indian meals, the fitness coach, weekly routines, and GymBuddy.
+Follow a chest-day session from picking a muscle and filtering by equipment to logging 40 kg for 10 reps and saving the workout. The second half covers recovery, Indian meals, the fitness coach, weekly routines, and GymBuddy. The video shows the earlier sign-in and GymBuddy screens.
 
 **1 min 45 sec · 1920 × 1080 · 30 fps**
 
@@ -22,7 +30,15 @@ https://github.com/user-attachments/assets/4121d937-6549-46d5-93b0-3377cabe0b19
 2. Pick a template and select **Start Workout**. FitBox fills in the exercises, sets, and target reps.
 3. Enter your weight and reps, mark a set complete, then choose **Finish → Finish & Save**.
 
-Guest sessions stay in the current browser, which keeps the latest 20 completed workouts. Sign in to save workouts to your FitBox profile and connect with other members through GymBuddy.
+Refresh the page during a workout and FitBox restores your session. Each member and guest session has its own unfinished workout on that device. The browser keeps the latest 20 completed guest workouts. On a shared device, remember that this guest history can remain after sign-out.
+
+## Try GymBuddy
+
+Open [Discover](https://fitbox-cto.pages.dev/gymbuddy/discover), search by name or area and filter by goal, experience, time or workout split. Save a profile for later, skip it or choose **Connect**.
+
+**In the guest demo**, Connect opens a sample match. Try a chat, log a shared workout or revisit skipped profiles. The sample partners are fictional and nobody receives your messages.
+
+**With an account**, set up your profile and choose who can find you in Settings. When both people connect, open **Matches** and choose **Plan workout** in chat. Pick a place and a future time, then choose **Add to message**. Review the draft before sending it.
 
 ## What you can do
 
@@ -68,7 +84,7 @@ supabase db push --dry-run
 supabase db push
 ```
 
-The migrations set up the tables, policies, and database functions used by features such as workout saves and GymBuddy.
+The migrations set up accounts, workout saves and GymBuddy. The December registration fix links one profile to each account. For email links, allow your site's exact `/auth` and `/reset-password` URLs in Supabase. See [requirements.md](requirements.md) for local testing and hosted features.
 
 | Edge Function | What it powers | Configuration in Supabase |
 | --- | --- | --- |
@@ -96,7 +112,8 @@ FitBox is a React and TypeScript single-page app. Vite builds the frontend, Reac
 | Muscle map and exercise data | [Map components](src/components/muscle-map/) · [Exercise catalog](src/data/exercises.ts) · [Search services](src/lib/services/) |
 | Workout state and saves | [Workout context](src/contexts/WorkoutContext.tsx) · [Save logic](src/hooks/useWorkoutSave.ts) |
 | Nutrition and preferences | [Indian food catalog](src/data/indianFoodDatabase.ts) · [Nutrition preferences](src/lib/nutritionPreferences.ts) · [Allergen filtering](src/lib/foodAllergens.ts) |
-| GymBuddy | [Compatibility scoring](src/lib/compatibilityScore.ts) · [GymBuddy data access](src/hooks/useGymBuddy.ts) |
+| Account access | [Entry screen](src/pages/Auth.tsx) · [Session handling](src/contexts/AuthContext.tsx) · [Recovery](src/pages/ResetPassword.tsx) |
+| GymBuddy | [Search and filters](src/lib/gymBuddyDiscovery.ts) · [Compatibility scoring](src/lib/compatibilityScore.ts) · [Partner data](src/hooks/useGymBuddy.ts) |
 | Backend | [Database migrations](supabase/migrations/) · [Edge Functions](supabase/functions/) · [Supabase client and types](src/integrations/supabase/) |
 
 For deeper project context, see the [product requirements](FitBox_PRD.md) and [project synopsis](FitBox_Synopsis.md).

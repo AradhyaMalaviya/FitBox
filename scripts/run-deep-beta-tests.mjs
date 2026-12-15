@@ -120,6 +120,48 @@ await test("Nutrition", "A second account cannot read the first account's local 
 // 1. GYMBUDDY COMPATIBILITY & MATCHMAKING ALGORITHM
 // ======================================================================
 const { calculateCompatibilityScore } = jiti(path.resolve(rootDir, "src/lib/compatibilityScore.ts"));
+const { filterPartners, emptyFilters } = jiti("@/lib/gymBuddyDiscovery");
+const buddyDb = jiti("@/lib/mockDatabase");
+
+await test("GymBuddy", "Search combines names, areas and training preferences without reordering profiles", () => {
+  const profiles = buddyDb.INITIAL_GYMBUDDY_PROFILES;
+  assert.deepEqual(filterPartners(profiles, "  ", emptyFilters), profiles);
+  const filters = { level: "advanced", goal: "strength", time: "early_morning", split: "upper_lower" };
+  const result = filterPartners(profiles, "koramangala   PRIYA", filters);
+  assert.deepEqual(result.map(p => p.id), ["buddy-2"]);
+  assert.equal(filterPartners(result, "", { ...filters, time: "night" }).length, 0);
+  assert(filterPartners(profiles, "", { ...emptyFilters, time: "night" }).some(p => p.preferred_timings.includes("flexible")));
+});
+
+await test("GymBuddy", "Demo and cached member discovery remain separate", () => {
+  const guest = buddyDb.ensureLocalProfile("guest", "Demo user");
+  const member = buddyDb.ensureLocalProfile("member-a", "Member");
+  buddyDb.upsertLocalProfile({ ...member, id: "member-b", profile_visibility: "private" });
+  const demo = buddyDb.getLocalCandidates("guest", guest);
+  assert(demo.length > 0 && demo.every(person => person.id.startsWith("buddy-")));
+  assert.equal(buddyDb.getLocalCandidates("member-a", member).length, 0);
+  assert.throws(() => buddyDb.recordLocalSwipe("guest", "member-a", "right"));
+  assert.equal(buddyDb.recordLocalSwipe("member-a", "member-b", "right").match, false);
+});
+
+await test("GymBuddy", "Demo connect opens a single persisted match and replay only restores skips", () => {
+  const guest = buddyDb.ensureLocalProfile("guest", "Demo user");
+  const choices = () => buddyDb.getLocalCandidates("guest", guest).map(p => p.id);
+  const [skipped, connected] = choices();
+  buddyDb.recordLocalSwipe("guest", skipped, "left");
+  const result = buddyDb.recordLocalSwipe("guest", connected, "right");
+  assert(result.match && result.matchId);
+  assert.equal(buddyDb.recordLocalSwipe("guest", connected, "right").matchId, result.matchId);
+  buddyDb.recordLocalMessage(result.matchId, "guest", "See you at six");
+  assert(!choices().includes(skipped) && !choices().includes(connected));
+  buddyDb.restoreDemoSkips();
+  assert(choices().includes(skipped) && !choices().includes(connected));
+  assert.equal(buddyDb.getLocalMatches().length, 1);
+  assert.equal(buddyDb.getLocalMessages(result.matchId)[0].content, "See you at six");
+  buddyDb.deleteLocalGymBuddyProfile("guest");
+  assert.equal(buddyDb.getLocalMessages(result.matchId).length, 0);
+  localStorage.clear();
+});
 
 await test("GymBuddy", "Identical profiles score 100% with 'Perfect Match 🔥'", () => {
   const user = {

@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +30,7 @@ const renderMessageContent = (content: string) => {
 };
 
 export const ProjectAssistantChat = () => {
+  const inGymBuddy = useLocation().pathname.startsWith("/gymbuddy");
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([{ role: "assistant", content: WELCOME_MESSAGE }]);
   const [input, setInput] = useState("");
@@ -99,7 +101,9 @@ export const ProjectAssistantChat = () => {
     return (
       <Button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-24 md:bottom-6 left-6 rounded-full w-16 h-16 shadow-lg bg-secondary hover:bg-secondary/90 z-50"
+        className={inGymBuddy
+          ? "fixed top-2 right-28 sm:right-auto sm:left-36 2xl:left-6 2xl:bottom-6 2xl:top-auto z-50 h-10 w-10 rounded-full bg-secondary/10 hover:bg-secondary/20 [&_span]:text-base"
+          : "fixed bottom-24 md:bottom-6 left-6 rounded-full w-16 h-16 shadow-lg bg-secondary hover:bg-secondary/90 z-50"}
         size="icon"
         aria-label="Open project assistant"
       >

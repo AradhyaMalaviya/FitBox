@@ -4,7 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { WorkoutProvider } from "@/contexts/WorkoutContext";
 import { GymBuddyNotificationProvider } from "@/contexts/GymBuddyNotificationContext";
@@ -47,6 +47,12 @@ const RouteLoader = () => (
     Loading...
   </div>
 );
+
+function Assistants() {
+  const { pathname } = useLocation();
+  if (["/", "/auth", "/reset-password"].includes(pathname)) return null;
+  return <><ProjectAssistantChat /><FitnessChat /></>;
+}
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -105,9 +111,7 @@ const App = () => (
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>
-                {/* Global project-aware assistant (free Gemini direct, bottom-left) */}
-                <ProjectAssistantChat />
-                <FitnessChat />
+                <Assistants />
               </ErrorBoundary>
             </GymBuddyNotificationProvider>
           </WorkoutProvider>

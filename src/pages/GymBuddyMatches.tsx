@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
-import { format } from "date-fns";
+import { Link } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,8 +7,10 @@ import { GymBuddyMatch, GymBuddyProfile } from "@/lib/gymBuddyTypes";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Loader2, MessageCircle, MapPin, Calendar, Flame, Dumbbell, ArrowLeft, Users, Settings } from "lucide-react";
+import { GymBuddyNav } from "@/components/gymbuddy/GymBuddyNav";
+import { Input } from "@/components/ui/input";
+import { trainingLabel } from "@/lib/gymBuddyDiscovery";
+import { Loader2, MessageCircle, MapPin, Flame, Dumbbell, Search, UsersRound } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { GymBuddySessionModal } from "@/components/gymbuddy/GymBuddySessionModal";
 import {
@@ -33,13 +34,14 @@ export default function GymBuddyMatches() {
   const [matches, setMatches] = useState<MatchWithPartner[]>([]);
   const [loading, setLoading] = useState(true);
   const [sessionModal, setSessionModal] = useState({ isOpen: false, matchId: "", partnerName: "" });
-  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const [failed, setFailed] = useState(false);
   const { toast } = useToast();
 
   const getSavedMatches = useCallback((): MatchWithPartner[] => {
     if (!activeAuthUserId) return [];
     const profiles = new Map(getLocalProfiles().map((profile) => [profile.id, profile]));
-    return getLocalMatches()
+    return getLocalMatches().reverse()
       .filter((match) => match.user1_id === activeAuthUserId || match.user2_id === activeAuthUserId)
       .flatMap((match) => {
         const partnerId = match.user1_id === activeAuthUserId ? match.user2_id : match.user1_id;
@@ -51,6 +53,7 @@ export default function GymBuddyMatches() {
   }, [activeAuthUserId]);
 
   const loadMatches = useCallback(async () => {
+    setFailed(false);
     if (!activeAuthUserId) {
       setLoading(false);
       return;
@@ -75,7 +78,7 @@ export default function GymBuddyMatches() {
       if (matchError) throw matchError;
 
       if (!matchData || matchData.length === 0) {
-        setMatches(getSavedMatches());
+        setMatches([]);
         return;
       }
 
@@ -131,6 +134,7 @@ export default function GymBuddyMatches() {
         setMatches(getSavedMatches());
         return;
       }
+      setFailed(true);
       toast({
         title: "Error loading matches",
         description: error instanceof Error ? error.message : String(error),
@@ -142,181 +146,88 @@ export default function GymBuddyMatches() {
   }, [activeAuthUserId, getSavedMatches, toast, user?.isGuest]);
 
   useEffect(() => {
-    if (activeAuthUserId) {
-      loadMatches();
-    }
-  }, [activeAuthUserId, loadMatches]);
+    loadMatches();
+  }, [loadMatches]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <Header />
-        <div className="flex items-center justify-center h-[60vh]">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        </div>
-      </div>
-    );
-  }
+  const filtered = matches.filter(({ partner }) =>
+    [partner.display_name, partner.gym_location].join(" ").toLowerCase().includes(query.trim().toLowerCase())
+  );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-[90dvh] bg-background">
       <Header />
-      
-      {/* GymBuddy Navigation Bar */}
-      <div className="border-b border-border/50 bg-card/30 backdrop-blur-sm px-4 py-2.5">
-        <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-y-1">
-          <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate('/dashboard')}
-              className="text-xs text-muted-foreground hover:text-foreground gap-1.5"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Dashboard
-            </Button>
-            <div className="h-4 w-px bg-border/60 mx-1 hidden sm:block" />
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate('/gymbuddy/discover')}
-              className="text-xs text-muted-foreground hover:text-foreground gap-1.5"
-            >
-              <Flame className="w-3.5 h-3.5" />
-              Discover
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="text-xs font-semibold gap-1.5 bg-primary/15 text-primary hover:bg-primary/20"
-            >
-              <Users className="w-3.5 h-3.5" />
-              Matches
-            </Button>
-          </div>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate('/gymbuddy/setup')}
-            className="text-xs text-muted-foreground hover:text-foreground gap-1.5"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            Profile Setup
-          </Button>
-        </div>
-      </div>
-
-      <main className="max-w-4xl mx-auto px-4 py-8">
-        <div className="flex justify-between items-end mb-8">
+      <GymBuddyNav />
+      <main className="mx-auto max-w-[1160px] px-4 pb-8 sm:px-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold">Your Matches</h1>
-            <p className="text-muted-foreground mt-2">
-              Connect with your gym partners and keep the streak alive.
+            <h2 className="text-2xl font-bold tracking-tight">Your matches</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {user?.isGuest ? "Demo matches, messages and workouts stay on this device." : "Plan a workout in chat or log a session you’ve completed."}
             </p>
           </div>
-          <Button variant="outline" onClick={() => navigate('/gymbuddy/discover')}>
-            Keep Swiping
-          </Button>
+          {matches.length > 0 && (
+            <div className="relative w-full sm:w-72">
+              <Search size={16} className="absolute left-3 top-3 text-muted-foreground" />
+              <Input type="search" aria-label="Search matches" placeholder="Search by partner or gym"
+                className="rounded-xl border-border bg-card pl-9" value={query} onChange={e => setQuery(e.target.value)} />
+            </div>
+          )}
         </div>
-
-        {matches.length === 0 ? (
-          <div className="text-center py-20 bg-muted/30 rounded-2xl border border-dashed">
-            <h3 className="text-xl font-semibold mb-2">No matches yet</h3>
-            <p className="text-muted-foreground mb-6">
-              Head over to discovery to find your perfect workout partner.
-            </p>
-            <Button onClick={() => navigate('/gymbuddy/discover')}>
-              Discover Partners
-            </Button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {matches.map(match => (
-              <Card 
-                key={match.id} 
-                className="overflow-hidden hover:shadow-md transition-shadow cursor-pointer border-border/50"
-                onClick={() => navigate(`/gymbuddy/chat/${match.id}`)}
-              >
-                <CardContent className="p-0">
-                  <div className="flex items-center p-4">
-                    <div className="relative mr-4">
-                      <Avatar className="w-16 h-16 border-2 border-primary/20">
-                        <AvatarImage src={match.partner.avatar_url} />
-                        <AvatarFallback className="text-lg font-bold bg-primary/10 text-primary">
-                          {match.partner.display_name?.substring(0, 2).toUpperCase()}
-                        </AvatarFallback>
+        {loading ? <Loader2 className="mx-auto mt-20 animate-spin text-blue-400" aria-label="Loading matches" /> :
+          failed ? <Button variant="outline" onClick={loadMatches}>Retry loading matches</Button> :
+          !filtered.length ? (
+            <div className="rounded-2xl border bg-card px-5 py-16 text-center">
+              <UsersRound size={38} className="mx-auto mb-4 text-blue-400" />
+              <h3 className="mb-2 text-xl font-bold">{matches.length ? "No partners found" : "No matches yet"}</h3>
+              {!matches.length ? <>
+                <p className="mb-5 text-sm text-muted-foreground">
+                  {user?.isGuest ? "Choose Connect on a demo profile to try a conversation." : "When you both choose Connect, you’ll see your partner here."}
+                </p>
+                <Button asChild className="rounded-xl bg-blue-600 text-white hover:bg-blue-500"><Link to="/gymbuddy/discover">Discover partners</Link></Button>
+              </> : <Button variant="outline" onClick={() => setQuery("")}>Clear search</Button>}
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {filtered.map(({ id, partner, unreadCount, shared_streak }) => (
+                <Card key={id} className="min-w-0 rounded-2xl">
+                  <CardContent className="space-y-4 p-5">
+                    <Link to={"/gymbuddy/chat/" + id} className="group flex items-center gap-3">
+                      <Avatar className="size-14">
+                        <AvatarImage src={partner.avatar_url} className="object-cover object-top" />
+                        <AvatarFallback>{partner.display_name.slice(0, 2).toUpperCase()}</AvatarFallback>
                       </Avatar>
-                      {match.unreadCount > 0 && (
-                        <div className="absolute -top-1 -right-1 w-6 h-6 bg-destructive text-destructive-foreground rounded-full flex items-center justify-center text-xs font-bold border-2 border-background">
-                          {match.unreadCount}
-                        </div>
-                      )}
-                    </div>
-                    
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-lg truncate">{match.partner.display_name}</h3>
-                      <div className="flex items-center text-xs text-muted-foreground mt-1">
-                        <MapPin className="w-3 h-3 mr-1" />
-                        <span className="truncate">{match.partner.gym_location}</span>
+                      <div className="min-w-0">
+                        <h3 className="truncate text-lg font-semibold group-hover:text-blue-400">{partner.display_name}</h3>
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <MapPin size={14} className="shrink-0" /><span className="truncate">{partner.gym_location}</span>
+                        </p>
                       </div>
+                    </Link>
+                    <p className="flex items-center justify-between gap-2 text-sm text-slate-300">
+                      <span className="truncate">{trainingLabel(partner.workout_split)}</span>
+                      {shared_streak > 0 && <span className="flex shrink-0 items-center gap-1 text-orange-300">
+                        <Flame size={16} /> {shared_streak}-week streak
+                      </span>}
+                    </p>
+                    <div className="flex gap-2 border-t pt-4">
+                      <Button asChild className="flex-1 rounded-xl bg-blue-600 text-white hover:bg-blue-500">
+                        <Link to={"/gymbuddy/chat/" + id}><MessageCircle />Chat {unreadCount > 0 && "(" + unreadCount + ")"}</Link>
+                      </Button>
+                      <Button variant="outline" className="flex-1 rounded-xl border-border px-2 hover:bg-muted hover:text-white"
+                        onClick={() => setSessionModal({ isOpen: true, matchId: id, partnerName: partner.display_name })}>
+                        <Dumbbell /> Log session
+                      </Button>
                     </div>
-                    
-                    <div className="flex flex-col items-end gap-2">
-                      {match.shared_streak > 0 && (
-                        <Badge variant="secondary" className="bg-orange-500/10 text-orange-600 hover:bg-orange-500/20 border-orange-500/20">
-                          <Flame className="w-3 h-3 mr-1" />
-                          {match.shared_streak} Week{match.shared_streak !== 1 ? 's' : ''}
-                        </Badge>
-                      )}
-                      {match.last_session_logged && (
-                        <div className="flex items-center text-[10px] text-muted-foreground">
-                          <Calendar className="w-3 h-3 mr-1" />
-                          {format(new Date(match.last_session_logged), 'MMM d')}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  
-                  <div className="bg-muted/50 px-4 py-3 flex gap-2 border-t">
-                    <Button 
-                      className="flex-1 rounded-full text-xs h-9" 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/gymbuddy/chat/${match.id}`);
-                      }}
-                    >
-                      <MessageCircle className="w-4 h-4 mr-2" />
-                      Chat
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      className="flex-1 rounded-full text-xs h-9"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSessionModal({ isOpen: true, matchId: match.id, partnerName: match.partner.display_name });
-                      }}
-                    >
-                      <Dumbbell className="w-4 h-4 mr-2" />
-                      Log Session
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
       </main>
-
-      <GymBuddySessionModal
-        isOpen={sessionModal.isOpen}
-        onClose={() => {
-          setSessionModal(prev => ({ ...prev, isOpen: false }));
-          loadMatches();
-        }}
-        matchId={sessionModal.matchId}
-        partnerName={sessionModal.partnerName}
-      />
+      {sessionModal.isOpen && <GymBuddySessionModal {...sessionModal} onClose={() => {
+        setSessionModal(prev => ({ ...prev, isOpen: false }));
+        loadMatches();
+      }} />}
     </div>
   );
 }
