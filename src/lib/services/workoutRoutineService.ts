@@ -25,7 +25,7 @@ const library = z.object({
     days, updatedAt: z.string(),
   }).nullable(),
 });
-type Library = z.infer<typeof library>;
+export type Library = z.infer<typeof library>;
 const empty: Library = { custom: [], favoriteWorkouts: [], favoriteRoutines: [], split: null };
 const legacy = ['fitbox_custom_workouts_v1', 'fitbox_favorite_workouts_v1',
   'fitbox_favorite_routines_v1', 'fitbox_weekly_split_v1'];
@@ -67,6 +67,17 @@ export function createLibrary(owner: string | null) {
     },
     saveSplit(split: NonNullable<Library['split']>) {
       return save(data => ({ ...data, split }));
+    },
+    applyCoachDay(original: NonNullable<Library['split']>, index: number, workout: WorkoutTemplate) {
+      const result = save(data => {
+        if (!data.split || JSON.stringify(data.split) !== JSON.stringify(original) ||
+            (new Date().getDay() + 6) % 7 !== index) throw new Error('Stale preview');
+        const days = data.split.days.map((day, i) => i === index
+          ? { ...day, title: workout.title, exercises: workout.exercises } : day);
+        return { ...data, split: { ...data.split, days, updatedAt: new Date().toISOString() } };
+      });
+      if (result.success) window.dispatchEvent(new Event('fitbox:coach-split'));
+      return result;
     },
     importLegacy() {
       // One validated write before retiring any unowned keys. Retrying a partial cleanup is safe.

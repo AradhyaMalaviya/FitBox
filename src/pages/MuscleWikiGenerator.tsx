@@ -520,6 +520,18 @@ export const MuscleWikiGenerator: React.FC = () => {
     setDirty(false);
   }, [activeSplitDays, selectedTemplateId, splitName, dirty, library]);
 
+  useEffect(() => {
+    function refreshPlan() {
+      const { split } = library.snapshot();
+      if (split && !dirty && !saveError) {
+        setSelectedTemplateId(split.templateId);
+        updateDays(split.days);
+      }
+    }
+    window.addEventListener('fitbox:coach-split', refreshPlan);
+    return () => window.removeEventListener('fitbox:coach-split', refreshPlan);
+  }, [library, dirty, saveError]);
+
   const handleApplyTemplate = (templateId: string) => {
     const tpl = SPLIT_TEMPLATES.find((t) => t.id === templateId);
     if (!tpl) return;

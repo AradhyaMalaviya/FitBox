@@ -29,6 +29,11 @@ export const WorkoutLibrary: React.FC = () => {
   const { toast } = useToast();
   const library = useLibrary();
   const [saved, setSaved] = useState(library.snapshot);
+  React.useEffect(() => {
+    const refresh = () => setSaved(library.snapshot());
+    window.addEventListener('fitbox:coach-library', refresh);
+    return () => window.removeEventListener('fitbox:coach-library', refresh);
+  }, [library]);
 
   const [libraryScope, setLibraryScope] = useState<'all' | 'curated' | 'custom' | 'favorites'>('all');
   const customWorkouts = saved.custom;

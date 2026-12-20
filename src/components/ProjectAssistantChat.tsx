@@ -11,16 +11,15 @@ import { supabasePublishableKey, supabaseUrl } from "@/lib/env";
 import { fitboxHelp, publicPage } from "@/lib/ai/fitboxHelp";
 import { privacyReply, sensitiveText } from "../../supabase/functions/_shared/chatPrivacy";
 import { useAuth } from "@/contexts/AuthContext";
-import { useWorkout } from "@/contexts/WorkoutContext";
+import { coachIntent } from "@/lib/ai/personalCoach";
 
 type Message = { role: "user" | "assistant"; content: string; localOnly?: boolean };
 
 const WELCOME_MESSAGE =
-  "Ask me how to use FitBox, what this page does or what is in your current workout. Keep passwords and contact details out of chat.";
+  "Ask me how to use FitBox, what this page does or how to find your workouts. Keep passwords and contact details out of chat.";
 
 export const ProjectAssistantChat = () => {
   const { pathname } = useLocation();
-  const { activeWorkout } = useWorkout();
   const { user } = useAuth();
   const inGymBuddy = pathname.startsWith("/gymbuddy");
   const [isOpen, setIsOpen] = useState(false);
@@ -40,7 +39,9 @@ export const ProjectAssistantChat = () => {
   const sendMessage = async () => {
     if (!input.trim() || pending.current) return;
     const question = input.trim();
-    const local = fitboxHelp(question, pathname, activeWorkout, !!user?.isGuest, messages.at(-1)?.content);
+    const local = !sensitiveText(question) && coachIntent(question)
+      ? "I only explain FitBox. For your own records, open the fitness coach and turn on Personal insights."
+      : fitboxHelp(question, pathname, null, !!user?.isGuest, messages.at(-1)?.content);
     if (local) {
       setInput("");
       setMessages(prev => [...prev,

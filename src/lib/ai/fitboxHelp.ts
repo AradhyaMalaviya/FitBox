@@ -61,7 +61,7 @@ export function fitboxHelp(input: string, pathname: string, workout: ActiveWorko
     return here ? describe(here) : "Open /dashboard to choose a muscle or start a workout.";
   }
   if (/^(hi|hello|hey|namaste|help|what (is fitbox|can (?:you|fitbox) do)|tell me about fitbox|how does fitbox work)$/.test(q))
-    return "FitBox helps you choose exercises on the muscle map (/dashboard), log sets (/workout/active), plan Indian meals (/nutrition) and find training partners (/gymbuddy/discover). Ask about a feature or your current workout.";
+    return "FitBox helps you choose exercises on the muscle map (/dashboard), log sets (/workout/active), plan Indian meals (/nutrition) and find training partners (/gymbuddy/discover). Ask about a feature or use the fitness coach for personal insights.";
   if (/\b(?:my (?:active|current|ongoing) (?:workout|session)|in my workout|my workout (?:summary|progress)|what (?:did i add|have i added)|how many (?:sets|reps|exercises) (?:have i|did i|are left))\b/.test(q)
       && !/\b(?:edit|save|finish|discard|start|delete|remove|change|replace)\b/.test(q)
       && (!/\badd\b/.test(q) || /what did i add/.test(q))) {
@@ -94,7 +94,7 @@ export function fitboxHelp(input: string, pathname: string, workout: ActiveWorko
     return null;
   }
   if (/\b(?:cloud coach|local trainer|project assistant|chatbots?)\b/.test(q) && /what|how|where|difference|work|guest/.test(q))
-    return "The orange Project Assistant explains FitBox. The blue button opens Cloud Coach and Local Trainer. Sign in for open-ended cloud coaching. Local Trainer uses the exercise library and calculators on your device. In either fitness tab, “Add bench 3x10” updates the tracker.";
+    return "The orange Project Assistant explains FitBox. The blue button opens Cloud Coach and Local Trainer. Sign in for open-ended cloud coaching. Local Trainer uses the exercise library and calculators on your device. Enable Personal insights for private training summaries and plan previews. In either fitness tab, “Add bench 3x10” updates the tracker.";
   if (/\b(?:add|calculate|estimate|reps|form|technique|warm[ -]?up|pain|injury|protein in)\b/.test(q)) return null;
   if (/\b(?:compare|versus|difference|vs)\b/.test(q)) return null;
   if (/^\/[\w/-]+$/.test(q) && publicPage(q)) return describe(publicPage(q)!);

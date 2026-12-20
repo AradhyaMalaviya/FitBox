@@ -1,3 +1,4 @@
+import { checkRateLimit } from "../_shared/chatQuota.ts";
 import { privacyPolicy, privacyReply, sensitiveText } from "../_shared/chatPrivacy.ts";
 import { referenceFor } from "../_shared/chatGateway.ts";
 
@@ -18,54 +19,13 @@ const MAX_REQUEST_SIZE = 50 * 1024; // 50KB
 
 type ChatMessage = { role: "user" | "assistant" | "system"; content: string };
 
-// Rate limiting configuration
-const RATE_LIMIT_WINDOW_MS = 60000; // 1 minute
-const MAX_REQUESTS_PER_WINDOW = 15;
-const ipRequestCounts = new Map<string, { count: number; timestamp: number }>();
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const record = ipRequestCounts.get(ip);
-
-  if (!record) {
-    ipRequestCounts.set(ip, { count: 1, timestamp: now });
-    return true;
-  }
-
-  if (now - record.timestamp > RATE_LIMIT_WINDOW_MS) {
-    ipRequestCounts.set(ip, { count: 1, timestamp: now });
-    return true;
-  }
-
-  if (record.count >= MAX_REQUESTS_PER_WINDOW) {
-    return false;
-  }
-
-  record.count += 1;
-  return true;
-}
-
-// Cleanup function to avoid memory leaks
-setInterval(() => {
-  const now = Date.now();
-  for (const [ip, record] of ipRequestCounts.entries()) {
-    if (now - record.timestamp > RATE_LIMIT_WINDOW_MS) {
-      ipRequestCounts.delete(ip);
-    }
-  }
-}, 60000);
-
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const ip = req.headers.get("x-forwarded-for") || "unknown";
-    if (!checkRateLimit(ip)) {
-      return new Response(JSON.stringify({ error: "Too many requests. Please try again later." }), {
-        status: 429,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    const limited = await checkRateLimit(req, "project-assistant", corsHeaders,
+      Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
+    if (limited) return limited;
 
     const rawBody = await req.text();
     if (rawBody.length > MAX_REQUEST_SIZE) {

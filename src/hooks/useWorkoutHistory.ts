@@ -45,14 +45,36 @@ export function completedOnly(session: Session): Session {
   })).filter(e => e.sets.length) };
 }
 
-async function fetchAccountHistory(profileId: string) {
+type HistoryFilter = { from?: Date; until: Date; signal: AbortSignal };
+
+export async function fetchTrainingDates(profileId: string, filter: HistoryFilter) {
+  const dates: { startedAt: string }[] = [];
+  for (;;) {
+    const query = supabase.from('workout_sessions').select('started_at')
+      .eq('user_id', profileId).eq('status','completed')
+      .lt('started_at', filter.until.toISOString())
+      .order('started_at', { ascending: false }).order('id').range(dates.length, dates.length+499);
+    if (filter.from) query.gte('started_at', filter.from.toISOString());
+    const { data,error } = await query.abortSignal(filter.signal);
+    if (error) throw error;
+    dates.push(...data.map(row => ({ startedAt: row.started_at })));
+    if (data.length < 500) return dates;
+  }
+}
+
+export async function fetchAccountHistory(profileId: string, filter?: HistoryFilter) {
   const sessions: Session[] = [];
   for (;;) {
-    const { data, error } = await supabase.from('workout_sessions')
+    const query = supabase.from('workout_sessions')
       .select('id,name,started_at,ended_at,workout_logs(id,exercise_id,exercise_name,order_index,workout_sets(id,set_number,weight,reps,completed))')
       .eq('user_id', profileId).eq('status', 'completed')
       .order('started_at', { ascending: false }).order('id')
       .range(sessions.length, sessions.length + 99);
+    if (filter) {
+      query.lt('started_at', filter.until.toISOString()).abortSignal(filter.signal);
+      if (filter.from) query.gte('started_at', filter.from.toISOString());
+    }
+    const { data, error } = await query;
     if (error) throw error;
     for (const row of data) {
       sessions.push(completedOnly({

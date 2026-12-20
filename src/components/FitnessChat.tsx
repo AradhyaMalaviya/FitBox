@@ -1,3 +1,7 @@
+import { calendarAnswer, historyWindow, coachIntent, needsHistory, personalAnswer, type Answer } from "@/lib/ai/personalCoach";
+import { PersonalResult } from "@/components/chat/PersonalResult";
+import { useLibrary } from "@/lib/services/workoutRoutineService";
+import { fetchAccountHistory, fetchTrainingDates } from "@/hooks/useWorkoutHistory";
 import { ChatText } from "@/components/chat/ChatText";
 import { recentTurns, readCoachStream } from "@/lib/ai/chatSupport";
 import { processLocalNLP } from "@/lib/ai/trainer";
@@ -22,19 +26,93 @@ type Message = {
   content: string;
   isStreaming?: boolean;
   localOnly?: boolean;
+  personal?: boolean;
+  result?: Answer;
   toolExecution?: ToolCallExecution;
 };
 
 export const FitnessChat = () => {
-  const { user } = useAuth();
+  const { user, profileId, authUserId } = useAuth();
+  const member = Boolean(user && !user.isGuest && profileId && authUserId);
+  const [enabled, setEnabled] = useState(false);
+  const [reading, setReading] = useState(false);
+  const generation = useRef(0);
+  const library = useLibrary();
+  const readingRequest = useRef<AbortController | null>(null);
   const { pathname } = useLocation();
   const inGymBuddy = pathname.startsWith("/gymbuddy");
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"cloud" | "local">("cloud");
   const { activeWorkout, startWorkout, addExercise } = useWorkout();
 
+  function changeConsent(checked: boolean) {
+    readingRequest.current?.abort();
+    generation.current++;
+    setReading(false);
+    setEnabled(checked);
+    if (!checked) {
+      setCloudMessages(messages => messages.filter(m => !m.personal));
+      setLocalMessages(messages => messages.filter(m => !m.personal));
+    }
+  }
+
+  function handlePersonal(content: string, tab: "cloud" | "local") {
+    if (sensitiveText(content)) return false;
+    const intent = coachIntent(content);
+    if (!intent) return false;
+    const append = tab === "cloud" ? setCloudMessages : setLocalMessages;
+    const ticket = ++generation.current;
+    append(prev => [...prev, { role: "user", content, personal: true, localOnly: true }]);
+    function reply(text: string, result?: Answer) {
+      if (generation.current === ticket) append(prev => [...prev,
+        { role: "assistant", content: text, personal: true, localOnly: true, result }]);
+    }
+    if (!member || !profileId) {
+      reply("Sign in to use Personal insights with your own records.");
+      return true;
+    }
+    if (!enabled) {
+      reply("Turn on Personal insights above, then ask again. This allows access to your workouts and saved split for this session.");
+      return true;
+    }
+    if (intent === "active") {
+      reply(fitboxHelp(content, pathname, activeWorkout, false) ?? "Open /workout/active for your current session.");
+      return true;
+    }
+    setReading(true);
+    const controller = new AbortController();
+    readingRequest.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    const now = new Date();
+    const [from, until, label] = historyWindow(intent, content, now);
+    const filter = { from, until, signal: controller.signal };
+    void (async () => {
+      if (intent === 'count' || intent === 'consistent') {
+        const dates = await fetchTrainingDates(profileId, filter);
+        const answer = calendarAnswer(intent, dates, label);
+        return reply(answer.text, answer);
+      }
+      const history = needsHistory(intent) ? await fetchAccountHistory(profileId, filter) : [];
+      if (generation.current !== ticket) return;
+      const saved = ["equipment", "today", "skipped", "replace", "shorten"].includes(intent) ? library.snapshot() : null;
+      if (saved?.failed) return reply("Your saved split is unavailable. Check browser storage and retry.");
+      const contextId = pathname.match(/^\/exercise\/([^/]+)/)?.[1] ??
+        (activeWorkout?.exercises.length === 1 ? activeWorkout.exercises[0].exerciseId : undefined);
+      const result = personalAnswer(content, intent, history, saved?.split ?? null, contextId, now);
+      reply(result.text, result);
+    })().catch(() => reply("Could not read your training data. Check your connection and retry."))
+      .finally(() => {
+        clearTimeout(timeout);
+        if (generation.current === ticket) {
+          readingRequest.current = null;
+          setReading(false);
+        }
+      });
+    return true;
+  }
+
   function handleAppQuestion(text: string, tab: "cloud" | "local") {
-    const answer = fitboxHelp(text, pathname, activeWorkout, !!user?.isGuest, (tab === "cloud" ? cloudMessages : localMessages).at(-1)?.content);
+    const answer = fitboxHelp(text, pathname, null, !!user?.isGuest, (tab === "cloud" ? cloudMessages : localMessages).at(-1)?.content);
     if (!answer) return false;
     const append = tab === "cloud" ? setCloudMessages : setLocalMessages;
     append(previous => [...previous,
@@ -98,12 +176,12 @@ export const FitnessChat = () => {
     }
   }, [isOpen, cloudMessages, localMessages, activeTab]);
 
-  useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => () => { generation.current++; readingRequest.current?.abort(); pending.current?.abort(); }, []);
 
   const sendCloudMessage = async (overridePrompt?: string) => {
     const content = (overridePrompt ?? cloudInput).trim();
-    if (!content || pending.current) return;
-    if (handleAppQuestion(content, "cloud")) {
+    if (!content || pending.current || reading) return;
+    if (handlePersonal(content, "cloud") || handleAppQuestion(content, "cloud")) {
       setCloudInput("");
       return;
     }
@@ -165,10 +243,10 @@ export const FitnessChat = () => {
 
   // Immediate Local NLP Execution
   const sendLocalMessage = () => {
-    if (!localInput.trim()) return;
+    if (reading || !localInput.trim()) return;
 
     const userText = localInput.trim();
-    if (handleAppQuestion(userText, "local")) {
+    if (handlePersonal(userText, "local") || handleAppQuestion(userText, "local")) {
       setLocalInput("");
       return;
     }
@@ -233,10 +311,20 @@ export const FitnessChat = () => {
               Guest mode uses local tools and exercise tips. <Link to="/auth" className="underline text-blue-400">Sign in for live AI</Link>
             </div>
           )}
+          {member && <div className="border-b px-3 py-2 text-xs">
+            <label className="flex items-center gap-2 font-medium">
+              <input type="checkbox" checked={enabled} disabled={isCloudLoading}
+                onChange={e => changeConsent(e.target.checked)} />
+              Personal insights
+            </label>
+            <p className="mt-1 text-muted-foreground">{enabled
+              ? "On for this session. Results stay local unless you share a summary."
+              : "Use my completed workouts, active session and saved split."}</p>
+          </div>}
           {/* Chat Messages */}
           <div className="flex-1 min-h-0 p-3 overflow-y-auto space-y-3">
             {(activeTab === "cloud" ? cloudMessages : localMessages).map((msg, index) => (
-              <div key={index} className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}>
+              <div key={activeTab + index} className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}>
                 <div
                   className={`max-w-[88%] rounded-2xl p-3 text-xs leading-relaxed ${
                     msg.role === "user"
@@ -244,7 +332,8 @@ export const FitnessChat = () => {
                       : "bg-muted text-foreground rounded-bl-none border border-border/50"
                   }`}
                 >
-                  {msg.role === "assistant" ? <ChatText text={msg.content} /> :
+                  {enabled && msg.result ? <PersonalResult result={msg.result} cloud={activeTab === "cloud"} /> :
+                    msg.role === "assistant" ? <ChatText text={msg.content} /> :
                     <p className="whitespace-pre-wrap break-words">{msg.content}</p>}
                 </div>
                 {msg.toolExecution && (
@@ -254,6 +343,7 @@ export const FitnessChat = () => {
                 )}
               </div>
             ))}
+            {reading && <p role="status" className="text-xs">Checking your workouts...</p>}
             <div ref={messagesEndRef} />
           </div>
 
@@ -264,6 +354,9 @@ export const FitnessChat = () => {
                 <Wrench className="w-3 h-3 text-primary" />
                 <span>Try:</span>
               </span>
+              {enabled && ["How has my bench press changed over the last month?", "Which exercises have I skipped this week?", "Build a 30-minute version of today's planned workout."].map((prompt,i) =>
+                <button key={prompt} disabled={reading || isCloudLoading} onClick={() => sendCloudMessage(prompt)}
+                  className="shrink-0 rounded-full border px-2 py-1 text-primary">{["Bench progress", "Missed exercises", "30 min plan"][i]}</button>)}
               {QUICK_ACTIONS.map((action, i) => (
                 <button
                   key={i}
@@ -296,7 +389,7 @@ export const FitnessChat = () => {
                   className="text-xs bg-background"
                   disabled={isCloudLoading}
                 />
-                <Button aria-label="Send message" type="submit" size="icon" disabled={isCloudLoading || !cloudInput.trim()}>
+                <Button aria-label="Send message" type="submit" size="icon" disabled={reading || isCloudLoading || !cloudInput.trim()}>
                   {isCloudLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 </Button>
               </form>
@@ -315,7 +408,7 @@ export const FitnessChat = () => {
                   placeholder="Ask Local Trainer about exercises..."
                   className="text-xs bg-background"
                 />
-                <Button aria-label="Send message" type="submit" size="icon" disabled={!localInput.trim()}>
+                <Button aria-label="Send message" type="submit" size="icon" disabled={reading || !localInput.trim()}>
                   <Send className="w-4 h-4" />
                 </Button>
               </form>
