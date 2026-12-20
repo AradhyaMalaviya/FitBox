@@ -51,7 +51,7 @@ serve(async (req: Request) => {
     if (!GEMINI_API_KEY) {
       console.error("GEMINI_API_KEY is not configured");
       return new Response(
-        JSON.stringify({ error: "Project Assistant is temporarily unavailable." }),
+        JSON.stringify({ error: "FitBox Assistant is temporarily unavailable." }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -71,7 +71,7 @@ serve(async (req: Request) => {
     }
 
     const systemText = `${privacyPolicy}
-You are the FitBox project assistant. Answer the actual question in the user's language.
+You are FitBox Assistant answering a product or code question. Answer the actual question in the user's language.
 Give screen names and steps for product questions. Only cite files from the public guide for code questions.
 Ask for clarification when the guide does not support the requested detail. Do not assume an action succeeded.
 Use recent turns for follow-ups. Keep answers concise.
@@ -120,8 +120,8 @@ ${referenceFor(page)}`;
     if (!response.ok) {
       console.error("Gemini request failed", MODEL, response.status);
       return new Response(JSON.stringify({ error: response.status === 429
-        ? "Project Assistant is busy. Try again shortly."
-        : "Project Assistant is temporarily unavailable." }), {
+        ? "FitBox Assistant is busy. Try again shortly."
+        : "FitBox Assistant is temporarily unavailable." }), {
         status: response.status === 429 ? 429 : 502,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

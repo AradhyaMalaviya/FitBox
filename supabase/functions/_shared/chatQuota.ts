@@ -22,7 +22,7 @@ export async function checkRateLimit(
       member = (await auth.json()).id;
       if (!member) return reject(401, "Please sign in again.");
     }
-    if (!member && assistant === "fitness-chat") return reject(401, "Sign in for Cloud Coach.");
+    if (!member && assistant === "fitness-chat") return reject(401, "Sign in for online coaching.");
 
     // Use a single gateway address, never the entire forwarding chain.
     const ip = req.headers.get("cf-connecting-ip")?.trim() ||

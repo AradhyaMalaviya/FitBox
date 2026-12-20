@@ -38,7 +38,7 @@ export function PersonalResult({ result, cloud }: { result: Answer; cloud: boole
           'Explain this workout summary in two sentences with one practical observation. Use only these numbers. ' + aggregate }] }),
       });
       if (response.status === 429) {
-        setFeedback('Cloud Coach is busy. Retry in a minute.');
+        setFeedback('FitBox Assistant is busy. Retry in a minute.');
         return;
       }
       if (!response.ok || !response.body) throw new Error();
@@ -77,11 +77,11 @@ export function PersonalResult({ result, cloud }: { result: Answer; cloud: boole
     </div>}
     {cloud && aggregate && !explanation && <details>
       <summary className="cursor-pointer font-medium text-primary">Get an AI explanation</summary>
-      <p className="py-2">Only this summary will go to Cloud Coach</p>
+      <p className="py-2">Only this summary will go to FitBox Assistant</p>
       <p className="mb-2 border-l-2 pl-2">{aggregate}</p>
       <Button size="sm" disabled={busy} onClick={explain}>{busy ? 'Explaining…' : 'Share summary and explain'}</Button>
     </details>}
-    {explanation && <div className="border-t pt-2"><strong>Cloud Coach</strong><ChatText text={explanation}/></div>}
+    {explanation && <div className="border-t pt-2"><strong>FitBox Assistant</strong><ChatText text={explanation}/></div>}
     {feedback && <p role="status">{feedback}</p>}
     <Link className="block text-primary underline" to={preview ? '/workouts' : '/history'}>{preview ? 'Workout library' : 'Workout history'}</Link>
   </div>;

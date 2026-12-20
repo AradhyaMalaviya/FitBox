@@ -63,7 +63,7 @@ serve(async (req: Request) => {
     if (!LOVABLE_API_KEY) {
       console.error("LOVABLE_API_KEY is not configured");
       return new Response(
-        JSON.stringify({ error: "Cloud Coach is temporarily unavailable." }),
+        JSON.stringify({ error: "FitBox Assistant is temporarily unavailable." }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -73,7 +73,7 @@ serve(async (req: Request) => {
     }
     const catalog = referenceFor(page);
     // The client executes explicit actions. The stream only carries answers.
-    const systemPrompt = `${privacyPolicy}\nYou are FitBox Cloud Coach. Help with FitBox features using the public guide. Answer the user's actual training or food question in their language.
+    const systemPrompt = `${privacyPolicy}\nYou are FitBox Assistant answering a fitness question. Help with FitBox features using the public guide. Answer the user's actual training or food question in their language.
 If a member explicitly shares a numerical training summary, explain only those values. Distinguish logged volume from strength. Never infer hidden sessions or account details.
 Use recent turns for follow-ups. Respect available time, equipment, dietary restrictions and experience.
 Ask a focused question when essential details are missing. Keep answers short and practical.
@@ -115,7 +115,7 @@ ${catalog}`;
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      return new Response(JSON.stringify({ error: "Cloud Coach is temporarily unavailable." }), {
+      return new Response(JSON.stringify({ error: "FitBox Assistant is temporarily unavailable." }), {
         status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

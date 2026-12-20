@@ -674,64 +674,17 @@ async function runDemonstration() {
   await page.goto(`${APP_URL}/dashboard`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1000);
 
-  // 1. FitnessChat (Bottom-Right AI Coach)
-  await setHud(page, 'AI Fitness Coach', 'Interactive Biomechanics & Indian Nutrition Consultation');
-  const fitnessChatToggle = page.locator('button.fixed.bottom-20.right-4, button.fixed.bottom-6.right-6, button:has(svg.lucide-sparkles)').last();
-  if (await fitnessChatToggle.isVisible({ timeout: 2000 })) {
-    await highlightAndClick(page, fitnessChatToggle, 1000);
-
-    const localTab = page.locator('button:has-text("Local NLP"), [role="tab"]:has-text("Local")').first();
-    if (await localTab.isVisible({ timeout: 1500 })) {
-      await highlightAndClick(page, localTab, 600);
-      const nlpInput = page.locator('input[placeholder*="Local NLP"]').first();
-      if (await nlpInput.isVisible({ timeout: 1000 })) {
-        await nlpInput.fill('chest exercises and warm up');
-        await page.waitForTimeout(500);
-        const sendBtn = page.locator('button[type="submit"]:has(svg.lucide-send)').last();
-        if (await sendBtn.isVisible({ timeout: 1000 })) {
-          await highlightAndClick(page, sendBtn, 1400);
-        }
-      }
-    } else {
-      const chip = page.locator('button:has-text("Protein Swap"), button:has-text("Form Tip")').first();
-      if (await chip.isVisible({ timeout: 1500 })) {
-        await highlightAndClick(page, chip, 1600);
-      }
-    }
-    await page.waitForTimeout(1000);
-
-    const closeFitnessChat = page.locator('button:has(svg.lucide-x)').last();
-    if (await closeFitnessChat.isVisible({ timeout: 1500 })) {
-      await highlightAndClick(page, closeFitnessChat, 600);
-    }
+  await setHud(page, 'FitBox Assistant', 'Exercise guidance and app help in one conversation');
+  const launcher = page.getByRole('button', { name: 'Open FitBox Assistant' });
+  await highlightAndClick(page, launcher, 1000);
+  const chatInput = page.getByPlaceholder(/Ask FitBox/);
+  for (const prompt of ['How do I warm up for legs?', 'Where is the GymBuddy compatibility score implemented?']) {
+    await chatInput.fill(prompt);
+    await page.waitForTimeout(500);
+    await highlightAndClick(page, page.getByRole('button', { name: 'Send message', exact: true }), 1600);
   }
+  await highlightAndClick(page, page.getByRole('button', { name: 'Close FitBox Assistant' }), 600);
 
-  // 2. ProjectAssistantChat (Bottom-Left Architectural Copilot)
-  await setHud(page, 'Project Assistant Copilot', 'Architectural Guidance & Codebase Introspection');
-  const projectAssistantToggle = page.locator('button[aria-label="Open project assistant"]').first();
-  if (await projectAssistantToggle.isVisible({ timeout: 2000 })) {
-    await highlightAndClick(page, projectAssistantToggle, 1000);
-    await page.waitForTimeout(1000);
-
-    const projectInput = page.locator('input[placeholder*="Ask about the codebase"]').first();
-    if (await projectInput.isVisible({ timeout: 1000 })) {
-      await projectInput.fill('Where is the 100-point compatibility score matrix implemented?');
-      await page.waitForTimeout(600);
-      const sendProjBtn = page.locator('button:has(svg.lucide-send)').first();
-      if (await sendProjBtn.isVisible({ timeout: 1000 })) {
-        await highlightAndClick(page, sendProjBtn, 1400);
-      }
-    }
-
-    const closeProjectChat = page.locator('button:has(svg.lucide-x)').first();
-    if (await closeProjectChat.isVisible({ timeout: 1500 })) {
-      await highlightAndClick(page, closeProjectChat, 600);
-    }
-  }
-
-  // ══════════════════════════════════════════════════════════════
-  // SCENE 15: 404 RESILIENCE & ERROR HANDLING
-  // ══════════════════════════════════════════════════════════════
   console.log('\n--- SCENE 15: 404 Resilience & Error Handling ---');
   await setHud(page, 'Error Boundaries & 404 Handling', 'Graceful Recovery for Nonexistent Routes');
   await page.goto(`${APP_URL}/explore-nonexistent-path`, { waitUntil: 'networkidle' });

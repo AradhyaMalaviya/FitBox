@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy } from "react";
+import { Suspense, lazy } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -9,7 +9,6 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { WorkoutProvider } from "@/contexts/WorkoutContext";
 import { GymBuddyNotificationProvider } from "@/contexts/GymBuddyNotificationContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { ProjectAssistantChat } from "@/components/ProjectAssistantChat";
 import { FitnessChat } from "@/components/FitnessChat";
 import { ProtectedRoute, PublicRoute } from "@/components/ProtectedRoute";
 
@@ -49,12 +48,12 @@ const RouteLoader = () => (
   </div>
 );
 
-function Assistants() {
+function Assistant() {
   const { pathname } = useLocation();
   const { user } = useAuth();
   if (["/", "/auth", "/reset-password"].includes(pathname)) return null;
   // Clear conversation state and cancel pending replies when the account changes.
-  return <Fragment key={user?.guestSessionId ?? user?.authUserId}><ProjectAssistantChat /><FitnessChat /></Fragment>;
+  return <FitnessChat key={user?.guestSessionId ?? user?.authUserId} />;
 }
 
 const App = () => (
@@ -116,7 +115,7 @@ const App = () => (
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>
-                <Assistants />
+                <Assistant />
               </ErrorBoundary>
             </GymBuddyNotificationProvider>
           </WorkoutProvider>

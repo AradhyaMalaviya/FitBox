@@ -235,9 +235,9 @@ await runTest("Mobile", "BottomTabBar: 5 navigation destinations with safe-area 
 });
 
 await runTest("Mobile", "Project assistant launcher stays above the bottom navigation", () => {
-  const assistant = fs.readFileSync(path.join(rootDir, "src/components/ProjectAssistantChat.tsx"), "utf8");
-  assert(assistant.includes("bottom-24 md:bottom-6"), "Launcher and chat panel clear the mobile bottom tab bar");
-  assert(assistant.includes("w-[calc(100vw_-_3rem)] sm:w-96"), "Chat panel fits narrow mobile viewports");
+  const assistant = fs.readFileSync(path.join(rootDir, "src/components/FitnessChat.tsx"), "utf8");
+  assert(assistant.includes("bottom-20 right-4 md:bottom-6"), "Launcher and chat panel clear the mobile bottom tab bar");
+  assert(assistant.includes("w-[calc(100vw_-_2rem)] max-w-sm"), "Chat panel fits narrow mobile viewports");
 });
 
 await runTest("Mobile", "Header & Safe Spacing: compact mobile header & body padding", () => {
@@ -288,11 +288,11 @@ await runTest("Database", "Migrations: user-media storage bucket, REPLICA IDENTI
   assert(mig.includes("idx_gymbuddy_swipes_swiper_target"), "Composite index on swipes created");
 });
 
-await runTest("AI", "Dual AI Coaching: FitnessChat component active and mounted in App", () => {
+await runTest("AI", "Unified AI Coaching: FitnessChat component active and mounted in App", () => {
   const chatPath = path.join(rootDir, "src/components/FitnessChat.tsx");
-  assert(fs.existsSync(chatPath), "Dual AI Coach FitnessChat.tsx exists");
+  assert(fs.existsSync(chatPath), "Unified AI Coach FitnessChat.tsx exists");
   const app = fs.readFileSync(path.join(rootDir, "src/App.tsx"), "utf8");
-  assert(app.includes("<FitnessChat />"), "FitnessChat mounted globally in App.tsx");
+  assert(app.includes("<FitnessChat key=") && !app.includes("<ProjectAssistantChat"), "FitnessChat mounted globally in App.tsx");
 });
 
 await runTest("Database", "Migrations: non-recursive RLS policy via SECURITY DEFINER function", () => {

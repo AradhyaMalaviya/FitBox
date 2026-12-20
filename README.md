@@ -51,7 +51,7 @@ Open [Discover](https://fitbox-cto.pages.dev/gymbuddy/discover), search by name 
 | Estimate a lift or plan recovery | Use the [calculators](https://fitbox-cto.pages.dev/tools) for one-rep max, calorie, and macro estimates. Browse [stretches](https://fitbox-cto.pages.dev/stretches) by muscle and read [training and recovery guides](https://fitbox-cto.pages.dev/articles). |
 | Find a training partner | Compare goals, workout splits, schedules, and locations in [GymBuddy](https://fitbox-cto.pages.dev/gymbuddy/discover). Members who match can message and log shared sessions. |
 
-The blue **fitness coach** button opens Cloud Coach and Local Trainer. Cloud Coach can find exercises, estimate macros, and add movements to an active workout. Local Trainer handles basic exercise and warm-up questions in the browser. The orange **project assistant** answers questions about how FitBox works and where its code lives.
+Open **FitBox Assistant** for exercise tips, meal questions, workout commands and help using FitBox. Sign in and enable **Personal insights** for training history and plan previews. The assistant asks before sharing a calculated summary or replacing a saved plan.
 
 ## Run locally
 
@@ -88,7 +88,7 @@ The migrations set up accounts, workout saves and GymBuddy. The December registr
 
 | Edge Function | What it powers | Configuration in Supabase |
 | --- | --- | --- |
-| `fitness-chat` | Cloud Coach streaming through the Lovable AI Gateway | Set `LOVABLE_API_KEY` |
+| `fitness-chat` | Fitness coaching streamed through the Lovable AI Gateway | Set `LOVABLE_API_KEY` |
 | `project-assistant` | Questions about the FitBox codebase through Gemini | Set `GEMINI_API_KEY` |
 | `get-trainer-contact` | Authorized lookups of trainer contact details | Uses the Supabase-provided URL, anon key, and service-role key |
 

@@ -40,7 +40,7 @@ for (const path of Object.keys(pages)) {
 }
 const guide = [
   "FitBox is a React and TypeScript fitness app for exercise discovery, workout tracking, Indian meal planning and training partners. It uses Supabase and Cloudflare Pages.",
-  "Project Assistant answers product questions. Cloud Coach offers live AI to signed-in members. Guests get local help. Local Trainer works on the device. In either fitness tab, Add bench 3x10 updates the tracker. Turn on Personal insights in the fitness coach for account history, records, and saved split previews. Only a confirmation can update today's split. The active workout is never replaced or finished by chat.",
+  "FitBox Assistant is a single chat for app and code questions, training and food. Guests get local training tips. Members can use online coaching and enable Personal insights for workout history and split previews. Add bench 3x10 updates the tracker. Changing today's saved split requires confirmation.",
   "Public code pointers: src/App.tsx handles navigation, src/pages/Auth.tsx provides sign-in, src/contexts/WorkoutContext.tsx tracks workouts, src/lib/gymBuddyDiscovery.ts handles search and filtering, src/components/gymbuddy/GymBuddyFilters.tsx provides controls and src/lib/compatibilityScore.ts scores goals (30), experience (20), split (20), time (20), location (10).",
   ...Object.entries(pages).map(([route,help]) => route + " " + help),
   "Workouts: " + WORKOUT_TEMPLATES.map(t => t.title).join(", "),

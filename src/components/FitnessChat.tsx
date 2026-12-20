@@ -11,7 +11,7 @@ import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { Sparkles, Send, X, Loader2, Cpu, Wrench } from "lucide-react";
+import { Sparkles, Send, X, Loader2, Wrench } from "lucide-react";
 import { fitboxHelp, publicPage } from "@/lib/ai/fitboxHelp";
 import { privacyReply, sensitiveText } from "../../supabase/functions/_shared/chatPrivacy";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,6 +27,7 @@ type Message = {
   isStreaming?: boolean;
   localOnly?: boolean;
   personal?: boolean;
+  project?: boolean;
   result?: Answer;
   toolExecution?: ToolCallExecution;
 };
@@ -42,7 +43,6 @@ export const FitnessChat = () => {
   const { pathname } = useLocation();
   const inGymBuddy = pathname.startsWith("/gymbuddy");
   const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"cloud" | "local">("cloud");
   const { activeWorkout, startWorkout, addExercise } = useWorkout();
 
   function changeConsent(checked: boolean) {
@@ -51,20 +51,18 @@ export const FitnessChat = () => {
     setReading(false);
     setEnabled(checked);
     if (!checked) {
-      setCloudMessages(messages => messages.filter(m => !m.personal));
-      setLocalMessages(messages => messages.filter(m => !m.personal));
+      setMessages(messages => messages.filter(m => !m.personal));
     }
   }
 
-  function handlePersonal(content: string, tab: "cloud" | "local") {
+  function handlePersonal(content: string) {
     if (sensitiveText(content)) return false;
     const intent = coachIntent(content);
     if (!intent) return false;
-    const append = tab === "cloud" ? setCloudMessages : setLocalMessages;
     const ticket = ++generation.current;
-    append(prev => [...prev, { role: "user", content, personal: true, localOnly: true }]);
+    setMessages(prev => [...prev, { role: "user", content, personal: true, localOnly: true }]);
     function reply(text: string, result?: Answer) {
-      if (generation.current === ticket) append(prev => [...prev,
+      if (generation.current === ticket) setMessages(prev => [...prev,
         { role: "assistant", content: text, personal: true, localOnly: true, result }]);
     }
     if (!member || !profileId) {
@@ -111,11 +109,10 @@ export const FitnessChat = () => {
     return true;
   }
 
-  function handleAppQuestion(text: string, tab: "cloud" | "local") {
-    const answer = fitboxHelp(text, pathname, null, !!user?.isGuest, (tab === "cloud" ? cloudMessages : localMessages).at(-1)?.content);
+  function handleAppQuestion(text: string) {
+    const answer = fitboxHelp(text, pathname, null, !!user?.isGuest, messages.at(-1)?.content);
     if (!answer) return false;
-    const append = tab === "cloud" ? setCloudMessages : setLocalMessages;
-    append(previous => [...previous,
+    setMessages(previous => [...previous,
       { role: "user", content: sensitiveText(text) ? "[Private request hidden]" : text, localOnly: true },
       { role: "assistant", content: answer, localOnly: true },
     ]);
@@ -139,6 +136,7 @@ export const FitnessChat = () => {
   };
 
   const QUICK_ACTIONS = [
+    { label: "Explore FitBox", prompt: "What can FitBox do?" },
     { label: "⚡ Bench 3x10", prompt: "Add bench press 3x10" },
     { label: "🔥 Macros (75kg Cut)", prompt: "Calculate macros for 75kg cutting" },
     { label: "💪 Dumbbell Chest", prompt: "Find chest exercises with dumbbells" },
@@ -146,22 +144,15 @@ export const FitnessChat = () => {
     { label: "🎯 1RM 80kg x 6", prompt: "What is my 1rm for 80kg 6 reps" },
   ];
 
-  // Cloud Coach Messages
-  const [cloudMessages, setCloudMessages] = useState<Message[]>([
+  const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
-      content: "Ask about training or food, or try 'Add bench 3x10'. An add command updates your workout.",
+      content: "Ask about an exercise, a meal or how FitBox works. Type 'Add bench 3x10' to update your workout.",
       localOnly: true,
     },
   ]);
-  const [cloudInput, setCloudInput] = useState("");
-  const [isCloudLoading, setIsCloudLoading] = useState(false);
-
-  // Local Trainer Messages
-  const [localMessages, setLocalMessages] = useState<Message[]>([
-    { role: "assistant", content: "I use the FitBox exercise library on this device. Ask about form, warm-ups, exercises or food. Add commands update your workout." },
-  ]);
-  const [localInput, setLocalInput] = useState("");
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pending = useRef<AbortController | null>(null);
@@ -174,28 +165,31 @@ export const FitnessChat = () => {
     if (isOpen) {
       scrollToBottom();
     }
-  }, [isOpen, cloudMessages, localMessages, activeTab]);
+  }, [isOpen, messages]);
 
   useEffect(() => () => { generation.current++; readingRequest.current?.abort(); pending.current?.abort(); }, []);
 
-  const sendCloudMessage = async (overridePrompt?: string) => {
-    const content = (overridePrompt ?? cloudInput).trim();
+  const sendMessage = async (overridePrompt?: string) => {
+    const content = (overridePrompt ?? input).trim();
     if (!content || pending.current || reading) return;
-    if (handlePersonal(content, "cloud") || handleAppQuestion(content, "cloud")) {
-      setCloudInput("");
+    if (handlePersonal(content) || handleAppQuestion(content)) {
+      setInput("");
       return;
     }
-    const next: Message[] = [...cloudMessages, { role: "user", content }];
+    const previous = messages.at(-1);
+    const project = /\b(fitbox|gymbuddy|codebase|source code|repository|architecture|supabase|database|framework|implementation|implemented|tech stack|react components?|frontend|backend)\b/i.test(content)
+      || (!!previous?.project && /^(and |what about |where |why |how does |can it |which file|explain that)/i.test(content));
+    const next: Message[] = [...messages, { role: "user", content, project }];
     const reply = (text: string, extra: Partial<Message> = {}) =>
-      setCloudMessages([...next, { role: "assistant", content: text, ...extra }]);
+      setMessages([...next, { role: "assistant", content: text, project, ...extra }]);
     const controller = new AbortController();
     pending.current = controller;
     const timer = setTimeout(() => controller.abort(), 45000);
-    setCloudInput("");
-    setIsCloudLoading(true);
+    setInput("");
+    setLoading(true);
     let partial = "";
     try {
-      const action = routeAgenticQuery(content, { onAddToWorkout: handleAddToWorkout });
+      const action = !project && routeAgenticQuery(content, { onAddToWorkout: handleAddToWorkout });
       if (action) {
         if (action.toolExecution?.toolName === "add_to_workout") {
           next[next.length - 1].localOnly = true;
@@ -205,26 +199,42 @@ export const FitnessChat = () => {
         reply(action.explanation, { toolExecution: action.toolExecution });
         return;
       }
-      if (user?.isGuest) {
-        reply("Local Trainer (guest mode)\n" + processLocalNLP(content, cloudMessages.filter(m => m.role === "user").at(-1)?.content), { localOnly: true });
-        return;
+      const localLookup = /\b(warm[ -]?up|how (?:do i|to) (?:perform|do)|form cues|(?:leg|chest|arm|back|shoulder|core) exercises)\b/i.test(content)
+        || (previous?.localOnly && !previous.personal && /^what about (dumbbells?|cables?|bodyweight)/i.test(content));
+      if (!project && (user?.isGuest || localLookup || !navigator.onLine)) {
+        const prior = messages.filter(m => m.role === "user" && !m.personal && !m.project).at(-1)?.content;
+        const answer = processLocalNLP(content, prior);
+        if (user?.isGuest || !navigator.onLine || !answer.startsWith("I can look up exercises")) {
+          next[next.length - 1].localOnly = true;
+          reply(answer, { localOnly: true });
+          return;
+        }
       }
       reply("Thinking...", { isStreaming: true });
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        reply("Please sign in again to use Cloud Coach.", { localOnly: true });
+      if (!session && !project) {
+        reply("Please sign in again for cloud coaching.", { localOnly: true });
         return;
       }
-      const response = await fetch(supabaseUrl + "/functions/v1/fitness-chat", {
+      // One visible thread. Each provider receives only its own non-private turns.
+      const turns = recentTurns(next.filter(m => !!m.project === project));
+      const response = await fetch(supabaseUrl + "/functions/v1/" + (project ? "project-assistant" : "fitness-chat"), {
         method: "POST", signal: controller.signal,
-        headers: { "Content-Type": "application/json", apikey: supabasePublishableKey, Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ messages: recentTurns(next), page: publicPage(pathname) }),
+        headers: { "Content-Type": "application/json", apikey: supabasePublishableKey,
+          ...(session ? { Authorization: "Bearer " + session.access_token } : {}) },
+        body: JSON.stringify({ messages: turns, page: publicPage(pathname) }),
       });
       if (!response.ok || !response.body) {
-        const message = response.status === 429 ? "Cloud Coach is busy. Retry in a minute."
-          : response.status === 401 ? "Please sign in again to use Cloud Coach."
-          : "Cloud Coach is unavailable. Retry shortly or switch to Local Trainer.";
+        const message = response.status === 429 ? "FitBox Assistant is busy. Retry in a minute."
+          : response.status === 401 ? "Please sign in again to use FitBox Assistant."
+          : "Online help is unavailable. Retry shortly or ask for a local warm-up.";
         reply(message, { localOnly: true });
+        return;
+      }
+      if (project) {
+        const data = await response.json();
+        if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("Empty response");
+        reply(sensitiveText(data.reply) ? privacyReply : data.reply);
         return;
       }
       const answer = await readCoachStream(response.body, text => {
@@ -237,28 +247,8 @@ export const FitnessChat = () => {
     } finally {
       clearTimeout(timer);
       pending.current = null;
-      setIsCloudLoading(false);
+      setLoading(false);
     }
-  };
-
-  // Immediate Local NLP Execution
-  const sendLocalMessage = () => {
-    if (reading || !localInput.trim()) return;
-
-    const userText = localInput.trim();
-    if (handlePersonal(userText, "local") || handleAppQuestion(userText, "local")) {
-      setLocalInput("");
-      return;
-    }
-    const action = routeAgenticQuery(userText, { onAddToWorkout: handleAddToWorkout });
-    const replyText = action?.explanation ?? processLocalNLP(userText, localMessages.filter(m => m.role === "user").at(-1)?.content);
-
-    setLocalMessages((prev) => [
-      ...prev,
-      { role: "user", content: userText },
-      { role: "assistant", content: replyText, toolExecution: action?.toolExecution },
-    ]);
-    setLocalInput("");
   };
 
   return (
@@ -267,7 +257,7 @@ export const FitnessChat = () => {
       {!isOpen && (
         <Button
           onClick={() => setIsOpen(true)}
-          aria-label="Open fitness coach"
+          aria-label="Open FitBox Assistant"
           className={inGymBuddy
             ? "fixed top-2 right-16 sm:right-auto sm:left-48 2xl:left-auto 2xl:right-6 2xl:bottom-6 2xl:top-auto z-50 h-10 w-10 rounded-full bg-primary/15 text-blue-400 hover:bg-primary/30"
             : "fixed bottom-20 right-4 md:bottom-6 md:right-6 z-50 rounded-full w-14 h-14 p-0 bg-primary hover:bg-primary/90 shadow-xl border-2 border-primary/50 flex items-center justify-center"}
@@ -279,41 +269,22 @@ export const FitnessChat = () => {
       {/* Floating Chat Modal */}
       {isOpen && (
         <Card className="fixed bottom-20 right-4 md:bottom-6 md:right-6 w-[calc(100vw_-_2rem)] max-w-sm h-[min(560px,calc(100dvh_-_6rem))] z-[65] flex flex-col bg-card/95 backdrop-blur-md border border-border shadow-2xl rounded-2xl overflow-hidden">
-          {/* Header & Tabs */}
-          <div className="p-3 bg-muted/60 border-b border-border flex items-center justify-between">
-            <div className="flex items-center gap-1 bg-background/80 p-1 rounded-xl border border-border/50">
-              <button
-                onClick={() => setActiveTab("cloud")}
-                className={`flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg font-medium transition-all ${
-                  activeTab === "cloud" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                Cloud Coach
-              </button>
-              <button
-                onClick={() => setActiveTab("local")}
-                className={`flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg font-medium transition-all ${
-                  activeTab === "local" ? "bg-accent text-accent-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Cpu className="w-3.5 h-3.5" />
-                Local Trainer
-              </button>
+          <div className="flex items-center gap-3 border-b bg-muted/40 px-4 py-3">
+            <Sparkles className="h-5 w-5 text-primary" />
+            <div className="flex-1">
+              <h2 className="text-sm font-semibold">FitBox Assistant</h2>
+              <p className="text-xs text-muted-foreground">Training, nutrition and app help</p>
             </div>
-            <Button variant="ghost" size="icon" aria-label="Close fitness coach" className="h-8 w-8" onClick={() => setIsOpen(false)}>
+            <Button variant="ghost" size="icon" aria-label="Close FitBox Assistant" onClick={() => setIsOpen(false)}>
               <X className="w-4 h-4" />
             </Button>
           </div>
-
-          {user?.isGuest && activeTab === "cloud" && (
-            <div className="px-3 py-2 bg-muted text-xs">
-              Guest mode uses local tools and exercise tips. <Link to="/auth" className="underline text-blue-400">Sign in for live AI</Link>
-            </div>
-          )}
+          {user?.isGuest && <p className="px-3 py-2 text-xs">
+            Guest training tips run on this device. <Link to="/auth" className="underline">Sign in for personal insights and cloud coaching.</Link>
+          </p>}
           {member && <div className="border-b px-3 py-2 text-xs">
             <label className="flex items-center gap-2 font-medium">
-              <input type="checkbox" checked={enabled} disabled={isCloudLoading}
+              <input type="checkbox" checked={enabled} disabled={loading}
                 onChange={e => changeConsent(e.target.checked)} />
               Personal insights
             </label>
@@ -323,8 +294,8 @@ export const FitnessChat = () => {
           </div>}
           {/* Chat Messages */}
           <div className="flex-1 min-h-0 p-3 overflow-y-auto space-y-3">
-            {(activeTab === "cloud" ? cloudMessages : localMessages).map((msg, index) => (
-              <div key={activeTab + index} className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}>
+            {messages.map((msg, index) => (
+              <div key={index} className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}>
                 <div
                   className={`max-w-[88%] rounded-2xl p-3 text-xs leading-relaxed ${
                     msg.role === "user"
@@ -332,7 +303,7 @@ export const FitnessChat = () => {
                       : "bg-muted text-foreground rounded-bl-none border border-border/50"
                   }`}
                 >
-                  {enabled && msg.result ? <PersonalResult result={msg.result} cloud={activeTab === "cloud"} /> :
+                  {enabled && msg.result ? <PersonalResult result={msg.result} cloud /> :
                     msg.role === "assistant" ? <ChatText text={msg.content} /> :
                     <p className="whitespace-pre-wrap break-words">{msg.content}</p>}
                 </div>
@@ -347,72 +318,46 @@ export const FitnessChat = () => {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Quick Action Chips for Cloud Coach */}
-          {activeTab === "cloud" && (
             <div className="px-3 py-1.5 bg-muted/30 border-t border-border/40 overflow-x-auto flex items-center gap-1.5 scrollbar-none text-[10px]">
               <span className="font-semibold text-muted-foreground shrink-0 flex items-center gap-1">
                 <Wrench className="w-3 h-3 text-primary" />
                 <span>Try:</span>
               </span>
               {enabled && ["How has my bench press changed over the last month?", "Which exercises have I skipped this week?", "Build a 30-minute version of today's planned workout."].map((prompt,i) =>
-                <button key={prompt} disabled={reading || isCloudLoading} onClick={() => sendCloudMessage(prompt)}
+                <button key={prompt} disabled={reading || loading} onClick={() => sendMessage(prompt)}
                   className="shrink-0 rounded-full border px-2 py-1 text-primary">{["Bench progress", "Missed exercises", "30 min plan"][i]}</button>)}
               {QUICK_ACTIONS.map((action, i) => (
                 <button
                   key={i}
                   type="button"
-                  onClick={() => sendCloudMessage(action.prompt)}
-                  disabled={isCloudLoading}
+                  onClick={() => sendMessage(action.prompt)}
+                  disabled={loading}
                   className="shrink-0 px-2.5 py-1 rounded-full bg-background border border-border/70 hover:border-primary/60 hover:bg-primary/10 text-foreground transition-all"
                 >
                   {action.label}
                 </button>
               ))}
             </div>
-          )}
-
-          {/* Input Panel */}
           <div className="p-3 border-t border-border bg-card/80">
-            {activeTab === "cloud" ? (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  sendCloudMessage();
+                  sendMessage();
                 }}
                 className="flex items-center gap-2"
               >
                 <Input
                   maxLength={4000}
-                  value={cloudInput}
-                  onChange={(e) => setCloudInput(e.target.value)}
-                  placeholder="Ask Coach or type 'Add bench 3x10'"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Ask FitBox or type 'Add bench 3x10'"
                   className="text-xs bg-background"
-                  disabled={isCloudLoading}
+                  disabled={loading}
                 />
-                <Button aria-label="Send message" type="submit" size="icon" disabled={reading || isCloudLoading || !cloudInput.trim()}>
-                  {isCloudLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                <Button aria-label="Send message" type="submit" size="icon" disabled={reading || loading || !input.trim()}>
+                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 </Button>
               </form>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  sendLocalMessage();
-                }}
-                className="flex items-center gap-2"
-              >
-                <Input
-                  maxLength={4000}
-                  value={localInput}
-                  onChange={(e) => setLocalInput(e.target.value)}
-                  placeholder="Ask Local Trainer about exercises..."
-                  className="text-xs bg-background"
-                />
-                <Button aria-label="Send message" type="submit" size="icon" disabled={reading || !localInput.trim()}>
-                  <Send className="w-4 h-4" />
-                </Button>
-              </form>
-            )}
           </div>
         </Card>
       )}

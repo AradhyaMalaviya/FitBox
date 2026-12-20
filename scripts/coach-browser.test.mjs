@@ -33,6 +33,7 @@ test('member insights and preview consent across fitness and public chats', asyn
     }
     if (url.pathname.includes('/functions/v1/')) {
       sent.push(route.request().postDataJSON());
+      if (url.pathname.endsWith('/project-assistant')) return route.fulfill({ json:{reply:'Public code response'} });
       return route.fulfill({ contentType:'text/event-stream',
         body:'data: {"choices":[{"delta":{"content":"Explanation received"}}]}\n\ndata: [DONE]\n\n' });
     }
@@ -50,13 +51,13 @@ test('member insights and preview consent across fitness and public chats', asyn
   const button = name => page.getByRole('button',{name,exact:true});
   const see = str => page.getByText(str).first().waitFor();
   const read = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)),library);
-  const ask = async (value, placeholder=/Ask Coach/) => {
+  const ask = async (value, placeholder=/Ask FitBox/) => {
     const field = page.getByPlaceholder(placeholder);
     await field.fill(value);
     await field.press('Enter');
   };
   await page.goto('/split-builder');
-  await button('Open fitness coach').click();
+  await button('Open FitBox Assistant').click();
   const count = 'How many workouts did I complete this month?';
   await ask(count);
   await see('Turn on Personal insights above');
@@ -80,30 +81,36 @@ test('member insights and preview consent across fitness and public chats', asyn
   assert.equal(sent.length,2);
   assert.equal(sent[1].messages.length,1);
   assert.doesNotMatch(JSON.stringify(sent[1]),/private|completed workout|leg workout/i);
-  await button('Local Trainer').click();
+  assert.equal(await page.getByPlaceholder(/Ask FitBox/).count(), 1);
   const before = await read();
-  await ask('Replace bench press with a dumbbell alternative',/Ask Local/);
+  await ask('Replace bench press with a dumbbell alternative');
   await see('Dumbbell Bench Press');
   assert.deepEqual(await read(),before);
   await button('Dismiss').click();
   assert.deepEqual(await read(),before);
-  await ask("Build a 30-minute version of today's planned workout.",/Ask Local/);
+  await ask("Build a 30-minute version of today's planned workout.");
   await button('Save a copy').click();
   assert.equal((await read()).custom.length,1);
   assert.deepEqual((await read()).split,before.split);
-  await ask('Replace bench press with a dumbbell alternative',/Ask Local/);
+  await ask('Replace bench press with a dumbbell alternative');
   page.once('dialog', d => d.accept());
   await button('Replace today’s plan').click();
   await see('Updated today’s saved split.');
   assert.equal((await read()).split.days.filter(d => d.exercises[0].id==='26').length,1);
   await opt.uncheck();
-  await button('Cloud Coach').click();
+
   assert.equal(await page.getByText(/Private leg session/).count(),0);
-  await button('Close fitness coach').click();
-  await button('Open project assistant').click();
-  await ask(count,/Ask about FitBox/);
-  await see('I only explain FitBox');
+  await button('Close FitBox Assistant').click();
+  await button('Open FitBox Assistant').click();
+  await see('Explanation received');
+  await ask('How do I warm up for legs?');
+  await see('dynamic warm-up');
+  await ask('Describe the codebase organization.');
+  await see('Public code response');
+  assert.equal(sent.at(-1).messages.length,1);
+  await ask(count);
+  await see('Turn on Personal insights above');
   assert.equal(reads,2);
-  assert.equal(sent.length,2);
+  assert.equal(sent.length,3);
   assert.deepEqual(errors,[]);
 });

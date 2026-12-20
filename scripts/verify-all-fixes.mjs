@@ -314,8 +314,8 @@ test("Deployment & Migrations: Workers config, Pages deployment target, and non-
   const authPage = fs.readFileSync(path.join(rootDir, "src/pages/Auth.tsx"), "utf8");
   assert(protectedRoute.includes("state={{ from }}") && authPage.includes("navigate(postAuthDestination"), "Auth preserves and restores the original protected deep link");
 
-  const assistant = fs.readFileSync(path.join(rootDir, "src/components/ProjectAssistantChat.tsx"), "utf8");
-  assert(assistant.includes("bottom-24 md:bottom-6"), "Project assistant clears mobile bottom navigation");
+  const assistant = fs.readFileSync(path.join(rootDir, "src/components/FitnessChat.tsx"), "utf8");
+  assert(assistant.includes("bottom-20 right-4 md:bottom-6"), "Project assistant clears mobile bottom navigation");
 
   const viteConfig = fs.readFileSync(path.join(rootDir, "vite.config.ts"), "utf8");
   assert(viteConfig.includes("VITE_SUPABASE_URL") && viteConfig.includes("VITE_SUPABASE_PUBLISHABLE_KEY"), "Build validates required Supabase variables before bundling");
