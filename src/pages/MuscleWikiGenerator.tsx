@@ -1,12 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useLocation, useSearchParams, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Header } from '@/components/Header';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { exercises, type Exercise } from '@/data/exercises';
 import { useWorkout } from '@/contexts/WorkoutContext';
-import { workoutRoutineService } from '@/lib/services/workoutRoutineService';
+import { useLibrary } from '@/lib/services/workoutRoutineService';
 import { type WorkoutTemplate } from '@/data/workoutTemplates';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -383,25 +383,13 @@ const SPLIT_TEMPLATES: SplitTemplate[] = [
 
 export const MuscleWikiGenerator: React.FC = () => {
   const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const library = useLibrary();
   const { launchPlannedWorkout } = useWorkout();
   const { toast } = useToast();
 
-  // Mode: 'generator' (instant single routine) | 'split' (7-day split planner) | 'builder' (manual builder)
-  const isBuilderRoute = location.pathname.includes('workout-builder') || searchParams.get('tab') === 'builder';
-  const isSplitRoute = location.pathname.includes('split-builder') || searchParams.get('tab') === 'split';
-  const [activeMode, setActiveMode] = useState<'generator' | 'split' | 'builder'>(
-    isBuilderRoute ? 'builder' : isSplitRoute ? 'split' : 'generator'
-  );
-
-  // Sync mode with route/params
-  useEffect(() => {
-    if (location.pathname.includes('workout-builder') || searchParams.get('tab') === 'builder') {
-      setActiveMode('builder');
-    } else if (location.pathname.includes('split-builder') || searchParams.get('tab') === 'split') {
-      setActiveMode('split');
-    }
-  }, [location.pathname, searchParams]);
+  const activeMode = location.pathname === '/workout-builder' ? 'builder'
+    : location.pathname === '/split-builder' ? 'split' : 'generator';
 
   // ==========================================
   // GENERATOR STATE
@@ -504,33 +492,33 @@ export const MuscleWikiGenerator: React.FC = () => {
   // ==========================================
   // WEEKLY SPLIT BUILDER STATE
   // ==========================================
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('ppl_6day');
-  const [activeSplitDays, setActiveSplitDays] = useState<DayPlan[]>(() => {
-    try {
-      const saved = localStorage.getItem('fitbox_weekly_split_v1');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length === 7) return parsed;
-      }
-    } catch {
-      // fallback
-    }
-    return SPLIT_TEMPLATES[0].days;
-  });
+  const [initial] = useState(library.snapshot);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(
+    initial.split ? initial.split.templateId : SPLIT_TEMPLATES[0].id,
+  );
+  const [activeSplitDays, updateDays] = useState<DayPlan[]>(initial.split?.days ?? SPLIT_TEMPLATES[0].days);
+  const [dirty, setDirty] = useState(false);
+  const [saveError, setSaveError] = useState(initial.failed);
+  const setActiveSplitDays = (change: React.SetStateAction<DayPlan[]>) => {
+    setDirty(true);
+    updateDays(change);
+  };
+  const splitName = SPLIT_TEMPLATES.find(t => t.id === selectedTemplateId)?.name ?? initial.split?.name ?? 'Custom plan';
 
   const [activeDayIndex, setActiveDayIndex] = useState<number>(0);
   const [exerciseSearchTerm, setExerciseSearchTerm] = useState<string>('');
   const [exerciseFilterGroup, setExerciseFilterGroup] = useState<string>('All');
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
 
-  // Save to localStorage whenever split days update
   useEffect(() => {
-    try {
-      localStorage.setItem('fitbox_weekly_split_v1', JSON.stringify(activeSplitDays));
-    } catch {
-      // ignore
-    }
-  }, [activeSplitDays]);
+    if (!dirty) return;
+    const result = library.saveSplit({
+      version: 2, templateId: selectedTemplateId, name: splitName,
+      days: activeSplitDays, updatedAt: new Date().toISOString(),
+    });
+    setSaveError(!result.success);
+    setDirty(false);
+  }, [activeSplitDays, selectedTemplateId, splitName, dirty, library]);
 
   const handleApplyTemplate = (templateId: string) => {
     const tpl = SPLIT_TEMPLATES.find((t) => t.id === templateId);
@@ -544,11 +532,7 @@ export const MuscleWikiGenerator: React.FC = () => {
       const copy = [...prev];
       const target = { ...copy[index] };
       target.isRest = !target.isRest;
-      if (target.isRest) {
-        target.title = 'Rest & Recovery';
-      } else if (target.exercises.length === 0) {
-        target.title = `${target.dayName} Workout`;
-      }
+      if (!target.isRest && target.title === 'Rest & Recovery') target.title = target.dayName + ' Workout';
       copy[index] = target;
       return copy;
     });
@@ -711,7 +695,11 @@ export const MuscleWikiGenerator: React.FC = () => {
         restSeconds: 60,
       })),
     };
-    workoutRoutineService.saveUserCustomWorkout(template);
+    const result = library.saveUserCustomWorkout(template);
+    if (!result.success) {
+      toast({ title: 'Workout could not be saved', description: result.message, variant: 'destructive' });
+      return;
+    }
     toast({
       title: 'Workout Saved! 🎉',
       description: `"${manualTitle}" has been saved to your custom workouts library.`,
@@ -803,10 +791,8 @@ export const MuscleWikiGenerator: React.FC = () => {
             <div className="bg-muted/70 p-1 rounded-xl flex items-center border border-border/60">
               <button
                 type="button"
-                onClick={() => {
-                  setActiveMode('generator');
-                  setSearchParams({});
-                }}
+                onClick={() => navigate('/workout-generator')}
+                aria-pressed={activeMode === 'generator'}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                   activeMode === 'generator'
                     ? 'bg-background text-foreground shadow-sm'
@@ -818,10 +804,8 @@ export const MuscleWikiGenerator: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setActiveMode('split');
-                  setSearchParams({ tab: 'split' });
-                }}
+                onClick={() => navigate('/split-builder')}
+                aria-pressed={activeMode === 'split'}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                   activeMode === 'split'
                     ? 'bg-background text-foreground shadow-sm'
@@ -833,10 +817,8 @@ export const MuscleWikiGenerator: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setActiveMode('builder');
-                  setSearchParams({ tab: 'builder' });
-                }}
+                onClick={() => navigate('/workout-builder')}
+                aria-pressed={activeMode === 'builder'}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                   activeMode === 'builder'
                     ? 'bg-background text-foreground shadow-sm'
@@ -1148,11 +1130,14 @@ export const MuscleWikiGenerator: React.FC = () => {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm">{splitName}</span>
+                {saveError && <span role="alert"><button type="button" className="text-destructive" onClick={() => setDirty(true)}>Split storage unavailable. Retry save</button></span>}
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => handleApplyTemplate(selectedTemplateId)}
+                  disabled={!selectedTemplateId}
+                  onClick={() => selectedTemplateId && handleApplyTemplate(selectedTemplateId)}
                   className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
@@ -1320,7 +1305,7 @@ export const MuscleWikiGenerator: React.FC = () => {
                       </Badge>
                     )}
                   </div>
-                  <h3 className="text-xl font-bold text-foreground mt-1">{currentDay.title}</h3>
+                  <h3 className="text-xl font-bold text-foreground mt-1">{currentDay.isRest ? 'Rest & Recovery' : currentDay.title}</h3>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">

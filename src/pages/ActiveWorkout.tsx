@@ -81,7 +81,7 @@ const ActiveWorkout = () => {
           });
         }
         endWorkout(activeWorkout.id);
-        navigate('/dashboard');
+        navigate('/history/' + result.sessionId, { replace: true, state: { completed: true } });
       },
       onError: (error) => {
         toast({
@@ -167,7 +167,7 @@ const ActiveWorkout = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Finish Workout?</AlertDialogTitle>
             <AlertDialogDescription>
-              You've completed {getCompletedSetsCount()} sets across {activeWorkout.exercises.length} exercises.
+              You've completed {getCompletedSetsCount()} sets across {activeWorkout.exercises.filter(e => e.sets.some(set => set.completed)).length} exercises.
               This will save your workout and end the session.
             </AlertDialogDescription>
           </AlertDialogHeader>

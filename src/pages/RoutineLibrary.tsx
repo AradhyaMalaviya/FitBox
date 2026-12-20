@@ -21,12 +21,14 @@ import {
 } from 'lucide-react';
 import { useWorkout } from '@/contexts/WorkoutContext';
 import { useToast } from '@/hooks/use-toast';
-import { workoutRoutineService } from '@/lib/services/workoutRoutineService';
+import { useLibrary } from '@/lib/services/workoutRoutineService';
 
 export const RoutineLibrary: React.FC = () => {
   const navigate = useNavigate();
   const { launchPlannedWorkout } = useWorkout();
   const { toast } = useToast();
+  const library = useLibrary();
+  const [saved, setSaved] = useState(library.snapshot);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedGoal, setSelectedGoal] = useState<string>('All');
@@ -34,14 +36,7 @@ export const RoutineLibrary: React.FC = () => {
   const [selectedDaysFilter, setSelectedDaysFilter] = useState<number>(0);
   const [activeRoutineModal, setActiveRoutineModal] = useState<RoutineProgram | null>(null);
   const [selectedDayTab, setSelectedDayTab] = useState<number>(0);
-  const [favoriteRoutineIds, setFavoriteRoutineIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('fitbox_favorite_routines_v1');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const favoriteRoutineIds = saved.favoriteRoutines;
 
   const goals = ['All', 'Hypertrophy', 'Strength', 'General Fitness'];
   const levels = ['All', 'Beginner', 'Intermediate', 'Advanced'];
@@ -71,10 +66,13 @@ export const RoutineLibrary: React.FC = () => {
 
   const toggleFavorite = (e: React.MouseEvent, routineId: string) => {
     e.stopPropagation();
-    const isNowFav = workoutRoutineService.toggleFavoriteRoutine(routineId);
-    setFavoriteRoutineIds((prev) =>
-      isNowFav ? [...prev, routineId] : prev.filter((id) => id !== routineId)
-    );
+    const result = library.toggle('favoriteRoutines', routineId);
+    if (!result.success) {
+      toast({ title: 'Favorites unchanged', description: result.message, variant: 'destructive' });
+      return;
+    }
+    setSaved(library.snapshot());
+    const isNowFav = result.value.favoriteRoutines.includes(routineId);
     toast({
       title: isNowFav ? 'Added to favorites' : 'Removed from favorites',
       description: isNowFav ? 'Program saved to your favorites.' : 'Program removed from favorites.',
@@ -82,17 +80,15 @@ export const RoutineLibrary: React.FC = () => {
   };
 
   const handleAdoptRoutine = (routine: RoutineProgram) => {
-    try {
-      localStorage.setItem('fitbox_weekly_split_v1', JSON.stringify(routine.days));
-      toast({
-        title: 'Routine Adopted! 🎯',
-        description: `Loaded "${routine.title}" into your Weekly Split Planner.`,
-      });
-      navigate('/split-builder');
-    } catch (e) {
-      console.warn('Failed to save adopted split:', e);
-      navigate('/split-builder');
+    const result = library.saveSplit({
+      version: 2, templateId: null, name: routine.title, days: routine.days, updatedAt: new Date().toISOString(),
+    });
+    if (!result.success) {
+      toast({ title: 'Could not adopt routine', description: result.message, variant: 'destructive' });
+      return;
     }
+    toast({ title: 'Routine adopted', description: routine.title });
+    navigate('/split-builder');
   };
 
   const handleStartDayWorkout = (day: RoutineDay) => {
@@ -116,6 +112,7 @@ export const RoutineLibrary: React.FC = () => {
                 </Badge>
                 <span className="text-xs text-muted-foreground">Multi-Day Training Periodization</span>
               </div>
+              {saved.failed && <p role="alert">Cannot read your library. Check browser storage.</p>}
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
                 Routine Library
               </h1>

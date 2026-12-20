@@ -38,6 +38,7 @@ interface ExercisePrescription {
 }
 
 interface PlannedExercise extends ExercisePrescription {
+  previousSets?: Pick<WorkoutSet, "weight" | "reps">[];
   id: string;
   name: string;
 }
@@ -166,7 +167,15 @@ function WorkoutState({ children, storageKey }: { children: React.ReactNode; sto
       id: crypto.randomUUID(),
       name,
       startedAt: new Date(),
-      exercises: exercises.map((exercise, index) => createExerciseLog(exercise.name, exercise.id, index, exercise)),
+      exercises: exercises.map((exercise, index) => {
+        const log = createExerciseLog(exercise.name, exercise.id, index, exercise);
+        if (exercise.previousSets?.length) {
+          log.sets = exercise.previousSets.map(({ weight, reps }, i) => ({
+            id: generateId(), setNumber: i + 1, completed: false, weight, reps,
+          }));
+        }
+        return log;
+      }),
     });
     toast({ title: 'Workout session launched', description: `Loaded "${name}" into the tracker.` });
     navigate('/workout/active');

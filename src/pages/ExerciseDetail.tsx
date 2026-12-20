@@ -1,3 +1,4 @@
+import { useWorkoutHistory, previousSets } from '@/hooks/useWorkoutHistory';
 import { useState, useMemo } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -29,6 +30,7 @@ import { useWorkout } from "@/contexts/WorkoutContext";
 import { calculateOneRepMax } from "@/lib/muscleWikiCalculators";
 
 const ExerciseDetail = () => {
+  const history = useWorkoutHistory();
   const { exerciseId } = useParams();
   const navigate = useNavigate();
   const { activeWorkout, startWorkout, addExercise } = useWorkout();
@@ -415,6 +417,16 @@ const ExerciseDetail = () => {
               </Card>
             </div>
 
+            <section className="rounded-xl border bg-card p-4">
+              <h2 className="font-bold">Previous sessions</h2>
+              {history.isError ? <p>History unavailable</p> : history.isPending ? <p>Loading...</p> :
+                previousSets(history.data, { exerciseId, exerciseName: exercise.name }).slice(0, 3).map(({session, sets}, i) => (
+                  <Link className="block border-b py-2 text-sm" key={session.id + i} to={'/history/' + session.id}>
+                    {new Date(session.startedAt).toLocaleDateString()} · {sets.map(s => s.weight + ' kg × ' + s.reps).join(', ')}
+                  </Link>
+                ))}
+              <Link className="text-sm text-primary" to="/history">View workout history</Link>
+            </section>
             {/* Quick 1RM Estimator Widget for this Exercise */}
             <Card className="p-5 bg-card/80 border-border/60 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-border/40 pb-3">

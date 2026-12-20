@@ -4,8 +4,9 @@ import { Progress } from "@/components/ui/progress";
 import type { ReactNode } from "react";
 
 export function WorkoutStreak({ matchId }: { matchId: string }) {
-  const { streak, hasLoggedThisWeek, loading } = useGymBuddyStreak(matchId);
+  const { streak, hasLoggedThisWeek, loading, failed, refreshStreak } = useGymBuddyStreak(matchId);
 
+  if (failed) return <button onClick={() => refreshStreak()}>Streak unavailable. Retry</button>;
   if (loading) return <div className="h-20 animate-pulse bg-muted rounded-xl border"></div>;
 
   let milestoneIcon: ReactNode = null;

@@ -21,29 +21,22 @@ import {
   Calendar,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { workoutRoutineService } from '@/lib/services/workoutRoutineService';
+import { useLibrary } from '@/lib/services/workoutRoutineService';
 
 export const WorkoutLibrary: React.FC = () => {
   const navigate = useNavigate();
   const { launchPlannedWorkout } = useWorkout();
   const { toast } = useToast();
+  const library = useLibrary();
+  const [saved, setSaved] = useState(library.snapshot);
 
   const [libraryScope, setLibraryScope] = useState<'all' | 'curated' | 'custom' | 'favorites'>('all');
-  const [customWorkouts] = useState<WorkoutTemplate[]>(() => {
-    return workoutRoutineService.getUserCustomWorkouts();
-  });
+  const customWorkouts = saved.custom;
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('All');
   const [activeModalWorkout, setActiveModalWorkout] = useState<WorkoutTemplate | null>(null);
-  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('fitbox_favorite_workouts_v1');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const favoriteIds = saved.favoriteWorkouts;
 
   const categories = ['All', 'Hypertrophy', 'Strength', 'Cardio & HIIT', 'Home & Calisthenics'];
   const difficulties = ['All', 'Beginner', 'Intermediate', 'Advanced'];
@@ -78,10 +71,13 @@ export const WorkoutLibrary: React.FC = () => {
 
   const toggleFavorite = (e: React.MouseEvent, workoutId: string) => {
     e.stopPropagation();
-    const isNowFav = workoutRoutineService.toggleFavoriteWorkout(workoutId);
-    setFavoriteIds((prev) =>
-      isNowFav ? [...prev, workoutId] : prev.filter((id) => id !== workoutId)
-    );
+    const result = library.toggle('favoriteWorkouts', workoutId);
+    if (!result.success) {
+      toast({ title: 'Favorites unchanged', description: result.message, variant: 'destructive' });
+      return;
+    }
+    setSaved(library.snapshot());
+    const isNowFav = result.value.favoriteWorkouts.includes(workoutId);
     toast({
       title: isNowFav ? 'Added to favorites' : 'Removed from favorites',
       description: isNowFav ? 'Workout saved for quick access.' : 'Workout removed from your saved list.',
@@ -108,6 +104,14 @@ export const WorkoutLibrary: React.FC = () => {
                 </Badge>
                 <span className="text-xs text-muted-foreground">Session-Based Training Protocols</span>
               </div>
+              {saved.canImport && <Button variant="outline" onClick={() => {
+                if (!window.confirm('Only import if the older workouts, favorites and split on this device belong to you. Move them to your current library? Your existing split takes priority.')) return;
+                const result = library.importLegacy();
+                setSaved(library.snapshot());
+                if (!result.success) toast({ title: 'Import problem', description: result.message, variant: 'destructive' });
+                else toast({ title: 'Library imported' });
+              }}>Import older browser library</Button>}
+              {saved.failed && <p role="alert">Cannot read your library. Check browser storage.</p>}
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
                 Workout Library
               </h1>

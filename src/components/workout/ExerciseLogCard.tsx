@@ -1,3 +1,4 @@
+import { useWorkoutHistory, previousSets } from '@/hooks/useWorkoutHistory';
 import { useState, useEffect } from 'react';
 import { Trash2, Plus, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,6 +23,8 @@ export const ExerciseLogCard = ({
   onRemoveSet,
   onUpdateSet,
 }: ExerciseLogCardProps) => {
+  const { data } = useWorkoutHistory();
+  const previous = data && previousSets(data, exercise)[0]?.sets;
   return (
     <Card className="bg-card/50 border-border/50">
       <CardHeader className="pb-3">
@@ -54,14 +57,18 @@ export const ExerciseLogCard = ({
 
         {/* Sets */}
         <div className="space-y-2">
-          {exercise.sets.map((set) => (
-            <SetRow
-              key={set.id}
-              set={set}
-              onRemove={() => onRemoveSet(set.id)}
-              onUpdate={(updates) => onUpdateSet(set.id, updates)}
-              canRemove={exercise.sets.length > 1}
-            />
+          {exercise.sets.map((set, index) => (
+            <div key={set.id}>
+              {previous?.[index] && <p className="pl-12 text-xs text-muted-foreground">
+                Previous: {previous[index].weight} kg × {previous[index].reps}
+              </p>}
+              <SetRow
+                set={set}
+                onRemove={() => onRemoveSet(set.id)}
+                onUpdate={(updates) => onUpdateSet(set.id, updates)}
+                canRemove={exercise.sets.length > 1}
+              />
+            </div>
           ))}
         </div>
 

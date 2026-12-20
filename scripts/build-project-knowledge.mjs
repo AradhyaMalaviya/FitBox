@@ -21,6 +21,7 @@ const pages = {
   "/routines": "Choose a multi-day routine. Review the schedule and select a training day.",
   "/generate-workout": "Choose your level and body parts to build a workout from the exercise library.",
   "/generator": "Use the workout generator to plan a training split around your schedule.",
+  "/history": "Open Workout history from the dashboard to filter completed sessions by date or exercise. Open a session to correct sets, rename, repeat or delete it.",
   "/workout/active": "Start a workout, add exercises, record weight and reps, mark sets complete, then choose Finish and Finish & Save. An unfinished session stays in this browser for its owner. Guest history keeps up to 20 completed workouts locally. Sign in to save new workouts to your profile.",
   "/nutrition": "Explore meal planning and Indian foods. Use the questionnaire to set goals and the roadmap to review your plan.",
   "/nutrition/questionnaire": "Enter your goals, activity and dietary preferences for a meal plan.",

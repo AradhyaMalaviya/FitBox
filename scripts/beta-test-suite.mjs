@@ -138,7 +138,8 @@ await runTest("Workout", "Workout Save Hook: profileId FK targeting and guest lo
   assert(saveHook.includes("p_profile_id: profileId"), "Workouts are assigned to the profile ID");
   assert(saveHook.includes("save_completed_workout") && saveHook.includes("p_session_id: workout.id"),
     "The atomic save RPC reuses the draft ID on every retry");
-  assert(saveHook.includes("fitbox:guestWorkoutHistory"), "Persists guest workouts to localStorage fallback");
+  const history = fs.readFileSync(path.join(rootDir, "src/hooks/useWorkoutHistory.ts"), "utf8");
+  assert(history.includes("fitbox:guestWorkoutHistory:") && saveHook.includes("localStorage.setItem(key,"), "Persists guest workouts to localStorage fallback");
 });
 
 // ======================================================================

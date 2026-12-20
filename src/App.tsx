@@ -24,6 +24,7 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Nutrition = lazy(() => import("./pages/Nutrition"));
 const NutritionQuestionnaire = lazy(() => import("./pages/NutritionQuestionnaire"));
 const NutritionRoadmap = lazy(() => import("./pages/NutritionRoadmap"));
+const WorkoutHistory = lazy(() => import("./pages/WorkoutHistory"));
 const ActiveWorkout = lazy(() => import("./pages/ActiveWorkout"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const MuscleWikiTools = lazy(() => import("./pages/MuscleWikiTools"));
@@ -81,6 +82,8 @@ const App = () => (
                   <Route path="/nutrition" element={<ProtectedRoute><Nutrition /></ProtectedRoute>} />
                   <Route path="/nutrition/questionnaire" element={<ProtectedRoute><NutritionQuestionnaire /></ProtectedRoute>} />
                   <Route path="/nutrition/roadmap" element={<ProtectedRoute><NutritionRoadmap /></ProtectedRoute>} />
+                  <Route path="/history" element={<ProtectedRoute><WorkoutHistory /></ProtectedRoute>} />
+                  <Route path="/history/:sessionId" element={<ProtectedRoute><WorkoutHistory /></ProtectedRoute>} />
                   <Route path="/workout/active" element={<ProtectedRoute><ActiveWorkout /></ProtectedRoute>} />
                   
                   {/* GymBuddy Routes */}

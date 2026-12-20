@@ -18,6 +18,7 @@ const topics: [RegExp, Page][] = [
   [/routine library|multi.day|weekly routines?/, "/routines"],
   [/workout generator|split builder/, "/generator"],
   [/generate (?:a |my )?workout/, "/generate-workout"],
+  [/workout history|previous workouts|guest history/, "/history"],
   [/save.*workout|finish.*workout|track.*workout|log.*(?:workout|sets)|workout tracker|start.*workout|guest (workout|history)/, "/workout/active"],
   [/nutrition questionnaire|set.*(?:diet|meal|nutrition) goal/, "/nutrition/questionnaire"],
   [/roadmap|nutrition plan|meal plan/, "/nutrition/roadmap"],

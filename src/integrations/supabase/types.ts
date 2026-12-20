@@ -597,6 +597,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      gymbuddy_streak: {
+        Args: { p_match_id: string }
+        Returns: { current_streak: number; logged_this_week: boolean }[]
+      }
+      log_gymbuddy_session: {
+        Args: { p_match_id: string; p_session_date: string; p_notes: string | null }
+        Returns: { session_id: string; current_streak: number; logged_this_week: boolean }[]
+      }
       save_completed_workout: {
         Args: {
           p_session_id: string

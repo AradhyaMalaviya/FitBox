@@ -7,6 +7,10 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       <Header />
+      <nav className="mx-auto flex max-w-7xl justify-end gap-5 px-5 py-3 text-sm font-semibold text-primary">
+        <Link to="/workouts">Workout library</Link>
+        <Link to="/history">Workout history</Link>
+      </nav>
 
       {/* Interactive Muscle Map - Main Feature */}
       <section className="pb-4 pt-2 px-4">

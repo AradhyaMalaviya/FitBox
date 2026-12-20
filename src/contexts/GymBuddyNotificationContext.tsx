@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -9,6 +10,7 @@ import { GymBuddyMatch, GymBuddyProfile } from '@/lib/gymBuddyTypes';
 export const GymBuddyNotificationContext = createContext({});
 
 export function GymBuddyNotificationProvider({ children }: { children: React.ReactNode }) {
+  const client = useQueryClient();
   const { user, session } = useAuth();
   // GymBuddy rows are keyed by auth.users IDs. Guests only have a local placeholder ID.
   const activeAuthUserId = user?.isGuest ? null : session?.user?.id ?? null;
@@ -190,6 +192,7 @@ export function GymBuddyNotificationProvider({ children }: { children: React.Rea
          const currentMatchIds = currentMatches.map(m => m.id);
          if (!currentMatchIds.includes(newMatch.id)) return;
          
+         void client.invalidateQueries({ queryKey: ['gymbuddy-streak', activeAuthUserId, newMatch.id] });
          const prevStreak = previousStreaksRef.current[newMatch.id] ?? 0;
          const currentStreak = newMatch.shared_streak ?? 0;
          previousStreaksRef.current[newMatch.id] = currentStreak;
@@ -221,7 +224,7 @@ export function GymBuddyNotificationProvider({ children }: { children: React.Rea
       supabase.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeAuthUserId, matches.length > 0, navigate, toast]);
+  }, [activeAuthUserId, matches.length > 0, navigate, toast, client]);
 
   return (
     <GymBuddyNotificationContext.Provider value={{}}>
