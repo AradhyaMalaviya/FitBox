@@ -125,7 +125,7 @@ export const ExerciseResults = ({
           {selectedExercise && (
             <div className="space-y-4">
               {/* Video — wrapped in ErrorBoundary so a media failure can never crash the whole modal */}
-              {selectedExercise.video && (
+              {selectedExercise.poster && (
                 <div className="relative aspect-video rounded-lg overflow-hidden bg-muted">
                   <ErrorBoundary
                     fallback={

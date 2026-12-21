@@ -1,8 +1,9 @@
+import { PlanDemo } from "@/components/exercise/PlanDemo";
 import React, { useState, useMemo } from 'react';
 import { Header } from '@/components/Header';
 import { WORKOUT_TEMPLATES, WorkoutTemplate } from '@/data/workoutTemplates';
 import { useWorkout } from '@/contexts/WorkoutContext';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -41,6 +42,12 @@ export const WorkoutLibrary: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('All');
   const [activeModalWorkout, setActiveModalWorkout] = useState<WorkoutTemplate | null>(null);
+  const location = useLocation();
+  React.useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const plan = WORKOUT_TEMPLATES.find(item => item.id === params.get("plan"));
+    setActiveModalWorkout(plan ?? null);
+  }, [location]);
   const favoriteIds = saved.favoriteWorkouts;
 
   const categories = ['All', 'Hypertrophy', 'Strength', 'Cardio & HIIT', 'Home & Calisthenics'];
@@ -429,7 +436,7 @@ export const WorkoutLibrary: React.FC = () => {
 
       {/* Workout Detail Modal */}
       {activeModalWorkout && (
-        <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
           <Card className="max-w-xl w-full max-h-[85vh] flex flex-col bg-card border-border shadow-2xl rounded-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div className="p-5 border-b border-border/40 flex items-start justify-between">
               <div>
@@ -457,14 +464,15 @@ export const WorkoutLibrary: React.FC = () => {
                 {activeModalWorkout.exercises.map((ex, idx) => (
                   <div
                     key={idx}
-                    className="p-3 rounded-xl border border-border/40 bg-background flex items-center justify-between gap-3"
+                    className="p-3 rounded-xl border border-border/40 bg-background flex flex-col sm:flex-row sm:items-center gap-3"
                   >
-                    <div className="flex items-center gap-3">
+                    <PlanDemo name={ex.name} muscleGroup={ex.muscleGroup}/>
+                    <div className="flex flex-1 min-w-0 items-center gap-3">
                       <span className="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-sm text-foreground">{ex.name}</span>
                           <span className="text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                             {ex.equipment}

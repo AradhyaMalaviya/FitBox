@@ -1,7 +1,8 @@
+import { PlanDemo } from "@/components/exercise/PlanDemo";
 import React, { useState, useMemo } from 'react';
 import { Header } from '@/components/Header';
 import { ROUTINE_PROGRAMS, RoutineProgram, RoutineDay } from '@/data/workoutTemplates';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -35,6 +36,13 @@ export const RoutineLibrary: React.FC = () => {
   const [selectedLevel, setSelectedLevel] = useState<string>('All');
   const [selectedDaysFilter, setSelectedDaysFilter] = useState<number>(0);
   const [activeRoutineModal, setActiveRoutineModal] = useState<RoutineProgram | null>(null);
+  const location = useLocation();
+  React.useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const plan = ROUTINE_PROGRAMS.find(item => item.id === params.get("plan"));
+    setActiveRoutineModal(plan ?? null);
+    setSelectedDayTab(Math.max(0, plan?.days.findIndex(day => day.dayName === params.get("day")) ?? 0));
+  }, [location]);
   const [selectedDayTab, setSelectedDayTab] = useState<number>(0);
   const favoriteRoutineIds = saved.favoriteRoutines;
 
@@ -386,7 +394,7 @@ export const RoutineLibrary: React.FC = () => {
 
       {/* Routine Detail Inspector Modal */}
       {activeRoutineModal && (
-        <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
           <Card className="max-w-2xl w-full max-h-[90vh] flex flex-col bg-card border-border shadow-2xl rounded-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div className="p-5 border-b border-border/40 flex items-start justify-between">
               <div>
@@ -464,14 +472,15 @@ export const RoutineLibrary: React.FC = () => {
                         {day.exercises.map((ex, exIdx) => (
                           <div
                             key={exIdx}
-                            className="p-3 rounded-xl border border-border/40 bg-background flex items-center justify-between gap-3"
+                            className="p-3 rounded-xl border border-border/40 bg-background flex flex-col sm:flex-row sm:items-center gap-3"
                           >
-                            <div className="flex items-center gap-3">
+                            <PlanDemo name={ex.name} muscleGroup={ex.muscleGroup}/>
+                            <div className="flex flex-1 min-w-0 items-center gap-3">
                               <span className="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center shrink-0">
                                 {exIdx + 1}
                               </span>
                               <div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-semibold text-sm text-foreground">{ex.name}</span>
                                   <Badge variant="outline" className="text-[10px] py-0 px-1.5 text-muted-foreground">
                                     {ex.equipment}

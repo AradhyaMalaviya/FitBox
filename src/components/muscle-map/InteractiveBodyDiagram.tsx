@@ -899,7 +899,7 @@ export const InteractiveBodyDiagram: React.FC = () => {
                             <img
                               src={ex.poster}
                               alt={ex.name}
-                              className="w-full h-full object-cover"
+                              className="w-full h-full object-contain"
                               loading="lazy"
                             />
                           ) : (
@@ -1007,7 +1007,7 @@ export const InteractiveBodyDiagram: React.FC = () => {
                 >
                   <ExerciseVideoPlayer
                     exercise={previewExercise}
-                    className="w-full aspect-video object-cover"
+                    className="w-full aspect-video object-contain"
                   />
                 </ErrorBoundary>
               </div>

@@ -57,7 +57,11 @@ function scoreExercise(query: string, exercise: Exercise) {
     if (relatedTerms.some((term) => text.includes(term))) matchedTerms += 1;
   }
 
+  const compactName = normalize(exercise.name).replace(/ /g, "");
+  const compactQuery = query.replace(/ /g, "");
   let score = queryTokens.length ? matchedTerms / queryTokens.length : 0;
+  if (compactName === compactQuery) score += 2;
+  else if (compactQuery.length >= 3 && compactName.includes(compactQuery)) score += 1;
   const isShoulderFriendly = /neutral grip|squeeze press|shoulder friendly|reduce shoulder strain/.test(text);
   const isKneeFriendlyCandidate = /leg press|hamstring|lying leg curl|romanian deadlift/.test(text);
   const isBackFriendlyCandidate = /chest supported|leg press|hip thrust/.test(text);
@@ -105,7 +109,7 @@ export const searchExercisesGuided = (
       !filterMuscle || filterMuscle === "All" || exercise.muscleGroup.toLowerCase() === filterMuscle.toLowerCase(),
     )
     .filter((exercise) =>
-      !filterEquipment || filterEquipment === "All" || exercise.equipment.toLowerCase().includes(filterEquipment.toLowerCase()),
+      !filterEquipment || filterEquipment === "All" || exercise.equipment.toLowerCase() === filterEquipment.toLowerCase(),
     )
     .filter((exercise) =>
       !filterDifficulty || filterDifficulty === "All" || exercise.difficulty.toLowerCase() === filterDifficulty.toLowerCase(),

@@ -30,7 +30,7 @@ export const BiomechanicalVisualizer = ({
   onSwitchToVideo,
   hasVideo = true,
 }: BiomechanicalVisualizerProps) => {
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [tempo, setTempo] = useState<0.5 | 1 | 1.5>(1);
   const [repCount, setRepCount] = useState(1);
   const [cycleProgress, setCycleProgress] = useState(0); // 0 to 1

@@ -1,4 +1,4 @@
-import { buildExerciseMediaUrl } from "@/lib/exerciseMedia";
+import { demonstration } from "@/data/demonstrations";
 
 export interface Exercise {
   id: string;
@@ -7,6 +7,8 @@ export interface Exercise {
   difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
   duration: string;
   equipment: string;
+  end?: string;
+  mid?: string;
   video?: string;
   poster?: string;
   description?: string;
@@ -15,7 +17,7 @@ export interface Exercise {
 }
 
 // A video is only assigned when the asset demonstrates that exercise.
-export const exercises: Exercise[] = [
+const catalog: Exercise[] = [
   // ========== BEGINNER EXERCISES ==========
   
   // Beginner - Chest
@@ -26,8 +28,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 10-15 reps',
     equipment: 'Bodyweight',
-    video: buildExerciseMediaUrl('videos', 'pushups-video.mp4'),
-    poster: buildExerciseMediaUrl('posters', 'push-ups-poster.svg'),
     description: 'A fundamental bodyweight exercise for chest development',
     instructions: [
       'Place your hands slightly wider than shoulder-width apart, fingers pointed forward or slightly outward.',
@@ -47,7 +47,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Bodyweight',
-    poster: buildExerciseMediaUrl('posters', 'incline-push-up-poster.svg'),
     description: 'An easier variation of push-ups'
   },
   {
@@ -57,7 +56,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Bodyweight',
-    poster: buildExerciseMediaUrl('posters', 'stair-press-up-poster.svg'),
     description: 'A convenient way to do incline or decline push-ups'
   },
 
@@ -69,7 +67,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 10-15 reps',
     equipment: 'Cable Machine',
-    poster: buildExerciseMediaUrl('posters', 'lat-pulldowns-poster.svg'),
     description: 'The machine provides stability, making it easy to learn the vertical pulling motion and focus on squeezing your lats'
   },
   {
@@ -79,7 +76,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Bodyweight',
-    poster: buildExerciseMediaUrl('posters', 'supermans-poster.svg'),
     description: 'A simple, low-impact bodyweight exercise that helps you learn to activate your lower back and glute muscles'
   },
   {
@@ -89,7 +85,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Machine',
-    poster: buildExerciseMediaUrl('posters', 'back-extensions-hyperextensions-poster.svg'),
     description: 'The machine supports your body, isolating the lower back for a controlled movement'
   },
   {
@@ -99,7 +94,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 10-15 reps',
     equipment: 'Cable Machine',
-    poster: buildExerciseMediaUrl('posters', 'seated-cable-rows-poster.svg'),
     description: 'A stable, seated movement that is excellent for building thickness in the mid-back and learning horizontal rowing form'
   },
   {
@@ -109,7 +103,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 10-15 reps',
     equipment: 'Machine',
-    poster: buildExerciseMediaUrl('posters', 'chest-supported-rows-poster.svg'),
     description: 'Supporting your chest on a bench completely removes momentum and protects your lower back, making it one of the safest ways to learn how to row'
   },
   {
@@ -119,7 +112,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'dumbbell-shrugs-poster.svg'),
     description: 'A very simple isolation movement that is easy to learn and targets the traps'
   },
   {
@@ -129,7 +121,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'barbell-shrugs-poster.svg'),
     description: 'A simple isolation movement for building trap muscles'
   },
 
@@ -141,8 +132,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '4 sets x 12-15 reps',
     equipment: 'Bodyweight',
-    video: buildExerciseMediaUrl('videos', 'squats-video.webm'),
-    poster: buildExerciseMediaUrl('posters', 'squats-poster.svg'),
     description: 'A foundational lower body compound movement for building quadriceps, glutes, and core stability'
   },
 
@@ -154,8 +143,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Dumbbells',
-    video: buildExerciseMediaUrl('videos', 'bicep-curls-video.mp4'),
-    poster: buildExerciseMediaUrl('posters', 'bicep-curls-poster.svg'),
   },
   {
     id: '12',
@@ -164,8 +151,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Dumbbells',
-    video: buildExerciseMediaUrl('videos', 'hammer-curls-video.mp4'),
-    poster: buildExerciseMediaUrl('posters', 'hammer-curls-poster.svg'),
   },
 
   // Beginner - Shoulders
@@ -176,8 +161,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Dumbbells',
-    video: buildExerciseMediaUrl('videos', 'lateral-raises-video.mp4'),
-    poster: buildExerciseMediaUrl('posters', 'lateral-raises-poster.svg'),
     description: 'An isolation exercise that targets the lateral deltoids to build broader shoulders'
   },
 
@@ -189,8 +172,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 30-60 seconds',
     equipment: 'Bodyweight',
-    video: buildExerciseMediaUrl('videos', 'plank-video.mp4'),
-    poster: buildExerciseMediaUrl('posters', 'plank-poster.svg'),
     description: 'A fundamental core exercise that builds stability and endurance'
   },
   {
@@ -200,8 +181,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 10 each side',
     equipment: 'Bodyweight',
-    video: buildExerciseMediaUrl('videos', 'dead-bug-video.mp4'),
-    poster: buildExerciseMediaUrl('posters', 'dead-bug-poster.svg'),
     description: 'An excellent exercise for core stability and coordination'
   },
 
@@ -215,8 +194,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Barbell',
-    video: buildExerciseMediaUrl('videos', 'benchpress-video.mp4'),
-    poster: buildExerciseMediaUrl('posters', 'bench-press-poster.svg'),
     description: 'The classic chest-building exercise',
     instructions: [
       'Lie supine on the bench with eyes directly under the racked barbell and feet planted firmly into the floor.',
@@ -237,7 +214,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'dumbbell-flyes-poster.svg'),
     description: 'An isolation movement to stretch and work the chest muscles'
   },
   {
@@ -247,7 +223,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Cable Machine',
-    poster: buildExerciseMediaUrl('posters', 'cable-chest-press-poster.svg'),
     description: 'A versatile exercise that can be done at various angles to target different parts of the chest'
   },
   {
@@ -257,7 +232,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 12-15 reps',
     equipment: 'Cable Machine',
-    poster: buildExerciseMediaUrl('posters', 'cable-pec-fly-poster.svg'),
     description: 'An isolation exercise that\'s great for feeling the chest muscles contract'
   },
   {
@@ -267,7 +241,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Cable Machine',
-    poster: buildExerciseMediaUrl('posters', 'cable-decline-bench-press-poster.svg'),
     description: 'This variation targets the lower chest muscles'
   },
   {
@@ -277,7 +250,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 12-15 reps',
     equipment: 'Cable Machine',
-    poster: buildExerciseMediaUrl('posters', 'cable-decline-bench-chest-fly-poster.svg'),
     description: 'Similar to the decline press, but with a flying motion to isolate the pecs'
   },
   {
@@ -287,7 +259,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 12-15 reps',
     equipment: 'Cable Machine',
-    poster: buildExerciseMediaUrl('posters', 'cable-crossover-poster.svg'),
     description: 'A classic exercise for a good chest stretch and contraction'
   },
   {
@@ -297,7 +268,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 12-15 reps',
     equipment: 'Cable Machine',
-    poster: buildExerciseMediaUrl('posters', 'standing-low-to-high-cable-fly-poster.svg'),
     description: 'This targets the upper chest'
   },
   {
@@ -307,7 +277,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 12-15 reps',
     equipment: 'Cable Machine',
-    poster: buildExerciseMediaUrl('posters', 'standing-high-to-low-cable-fly-poster.svg'),
     description: 'This variation focuses on the lower chest'
   },
   {
@@ -317,7 +286,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'dumbbell-bench-press-poster.svg'),
     description: 'A fundamental compound exercise for the chest'
   },
   {
@@ -327,7 +295,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'incline-dumbbell-press-poster.svg'),
     description: 'This version of the bench press emphasizes the upper chest'
   },
   {
@@ -337,7 +304,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'decline-dumbbell-press-poster.svg'),
     description: 'This targets the lower part of the chest'
   },
   {
@@ -347,7 +313,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'incline-dumbbell-flys-poster.svg'),
     description: 'The incline variation puts more focus on the upper pecs'
   },
   {
@@ -357,7 +322,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'dumbbell-pullover-poster.svg'),
     description: 'An exercise that works both the chest and the lats'
   },
   {
@@ -367,7 +331,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'close-grip-dumbbell-press-poster.svg'),
     description: 'This variation places more emphasis on the inner chest'
   },
   {
@@ -377,7 +340,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'neutral-grip-dumbbell-bench-press-poster.svg'),
     description: 'By keeping your palms facing each other, you can reduce shoulder strain and target the chest differently'
   },
   {
@@ -387,7 +349,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'dumbbell-twist-press-poster.svg'),
     description: 'This adds a rotational component to the standard press'
   },
   {
@@ -397,7 +358,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'incline-bench-press-poster.svg'),
     description: 'To target the upper chest'
   },
   {
@@ -407,7 +367,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'decline-bench-press-poster.svg'),
     description: 'To focus on the lower chest'
   },
   {
@@ -417,7 +376,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Bodyweight',
-    poster: buildExerciseMediaUrl('posters', 'decline-push-up-poster.svg'),
     description: 'A more challenging variation that targets the upper chest'
   },
   {
@@ -427,7 +385,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 8-12 reps',
     equipment: 'Dip Bar',
-    poster: buildExerciseMediaUrl('posters', 'dips-poster.svg'),
     description: 'A great compound exercise for the chest and triceps'
   },
   {
@@ -437,7 +394,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Smith Machine',
-    poster: buildExerciseMediaUrl('posters', 'smith-machine-incline-bench-press-poster.svg'),
     description: 'Provides a fixed path for the barbell, which can be helpful for beginners or when training without a spotter'
   },
   {
@@ -447,7 +403,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Machine',
-    poster: buildExerciseMediaUrl('posters', 'hammer-strength-machine-incline-bench-press-poster.svg'),
     description: 'A machine that mimics the incline bench press motion'
   },
   {
@@ -457,7 +412,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Medicine Ball',
-    poster: buildExerciseMediaUrl('posters', 'medicine-ball-chest-press-partner-toss-poster.svg'),
     description: 'A dynamic and explosive exercise'
   },
 
@@ -469,7 +423,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'dumbbell-row-poster.svg'),
     description: 'This free-weight exercise requires you to stabilize your own torso and resist rotation, engaging your core more than a machine row'
   },
   {
@@ -479,7 +432,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 8-12 reps',
     equipment: 'Bodyweight',
-    poster: buildExerciseMediaUrl('posters', 'inverted-row-poster.svg'),
     description: 'A bodyweight row that requires significant core and back strength. A perfect stepping stone to eventually doing pull-ups'
   },
   {
@@ -489,7 +441,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 12-15 reps',
     equipment: 'Cable Machine',
-    poster: buildExerciseMediaUrl('posters', 'face-pulls-poster.svg'),
     description: 'Requires good technique to ensure you\'re targeting the upper back muscles correctly and not straining your shoulders'
   },
   {
@@ -499,7 +450,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 't-bar-rows-poster.svg'),
     description: 'This variation of a row requires good lower back stability and proper hip hinge technique'
   },
   {
@@ -509,7 +459,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 6-10 reps',
     equipment: 'Pull-up Bar',
-    poster: buildExerciseMediaUrl('posters', 'chin-ups-poster.svg'),
     description: 'The first major bodyweight vertical pull. Slightly easier than a pull-up due to greater bicep involvement'
   },
   {
@@ -519,7 +468,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'upright-row-poster.svg'),
     description: 'Requires careful form to avoid shoulder impingement. Demands more coordination and control than simple shrugs'
   },
 
@@ -531,7 +479,8 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 12 reps each leg',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'lunges-poster.svg'),},
+
+  },
 
   // Intermediate - Arms
   {
@@ -541,8 +490,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Bench',
-    video: buildExerciseMediaUrl('videos', 'tricep-dips-video.mp4'),
-    poster: buildExerciseMediaUrl('posters', 'tricep-dips-poster.svg'),
   },
 
   // Intermediate - Shoulders
@@ -553,8 +500,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Dumbbells',
-    video: buildExerciseMediaUrl('videos', 'shoulder-press-video.mp4'),
-    poster: buildExerciseMediaUrl('posters', 'shoulder-press-poster.svg'),
     description: 'A compound pressing movement that builds overall shoulder strength and mass'
   },
   {
@@ -564,8 +509,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 8-12 reps',
     equipment: 'Bodyweight',
-    video: buildExerciseMediaUrl('videos', 'pike-pushups-video.mp4'),
-    poster: buildExerciseMediaUrl('posters', 'pike-push-ups-poster.svg'),
     description: 'A bodyweight exercise that targets the shoulders by mimicking an overhead press movement'
   },
 
@@ -577,8 +520,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 20 reps',
     equipment: 'Medicine Ball',
-    video: buildExerciseMediaUrl('videos', 'russian-twists-video.mp4'),
-    poster: buildExerciseMediaUrl('posters', 'russian-twists-poster.svg'),
     description: 'A rotational core exercise that targets the obliques and improves rotational strength'
   },
 
@@ -592,7 +533,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '3 sets x 8-10 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'reverse-grip-dumbbell-squeeze-press-poster.svg'),
     description: 'An interesting variation to challenge your muscles in a new way'
   },
   {
@@ -602,7 +542,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '3 sets x 8-10 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'guillotine-press-poster.svg'),
     description: 'A variation where you lower the bar to your neck, creating a greater stretch in the pecs'
   },
   {
@@ -612,7 +551,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '3 sets x 8-10 reps',
     equipment: 'Bodyweight',
-    poster: buildExerciseMediaUrl('posters', 'clap-press-up-poster.svg'),
     description: 'An explosive variation for power development'
   },
   {
@@ -622,7 +560,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '3 sets x 10-12 reps',
     equipment: 'Bodyweight',
-    poster: buildExerciseMediaUrl('posters', 'spiderman-press-up-poster.svg'),
     description: 'Adds a core and hip flexor challenge'
   },
   {
@@ -632,7 +569,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '3 sets x 8-10 reps',
     equipment: 'Bosu Ball',
-    poster: buildExerciseMediaUrl('posters', 'bosu-ball-push-up-poster.svg'),
     description: 'Adds an element of instability to challenge your core and stabilizer muscles'
   },
   {
@@ -642,7 +578,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '3 sets x 8-10 reps',
     equipment: 'Swiss Ball',
-    poster: buildExerciseMediaUrl('posters', 'push-up-feet-on-swiss-ball-poster.svg'),
     description: 'Another way to add instability and increase the difficulty of the push-up'
   },
 
@@ -654,7 +589,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '3 sets x 5-10 reps',
     equipment: 'Pull-up Bar',
-    poster: buildExerciseMediaUrl('posters', 'pull-ups-poster.svg'),
     description: 'The quintessential test of upper body pulling strength. Using a wider, overhand grip isolates the lats more'
   },
   {
@@ -664,7 +598,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '4 sets x 6-10 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'barbell-bent-over-row-poster.svg'),
     description: 'A major compound lift that requires immense core and lower back strength to maintain a rigid, flat back. Proper hip hinge technique is critical'
   },
   {
@@ -674,7 +607,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '3 sets x 8-10 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'good-mornings-poster.svg'),
     description: 'A highly technical lift that directly loads the lower back. Requires excellent form and control to perform safely'
   },
   {
@@ -684,8 +616,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '4 sets x 5-8 reps',
     equipment: 'Barbell',
-    video: buildExerciseMediaUrl('videos', 'deadlifts-video.webm'),
-    poster: buildExerciseMediaUrl('posters', 'deadlifts-poster.svg'),
     description: 'The king of all exercises. The most technically demanding lift that requires precise form, full-body tension, and strong understanding of bracing'
   },
 
@@ -697,7 +627,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '3 sets x 8-10 reps each leg',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'bulgarian-split-squats-poster.svg'),
     description: 'A challenging single-leg exercise that requires balance and strength'
   },
 
@@ -711,7 +640,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '4 sets x 6-10 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'barbell-back-squat-poster.svg'),
     description: 'The cornerstone of lower body training. Loads quadriceps, glutes, hamstrings, and lower back with deep hip and knee flexion.'
   },
   {
@@ -721,7 +649,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '4 sets x 6-8 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'barbell-front-squat-poster.svg'),
     description: 'Places high emphasis on anterior quadriceps, rectus femoris, and thoracic core stability with an upright torso.'
   },
   {
@@ -731,7 +658,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 10-12 reps',
     equipment: 'Machine',
-    poster: buildExerciseMediaUrl('posters', 'leg-press-poster.svg'),
     description: 'Allows high volume quadriceps and glutes hypertrophy without direct spinal compression.'
   },
   {
@@ -741,7 +667,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 8-10 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'romanian-deadlift-rdl-poster.svg'),
     description: 'Hinges deeply at the hips to load the hamstrings and gluteal muscles under deep eccentric stretch.'
   },
   {
@@ -751,7 +676,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 10-12 reps',
     equipment: 'Machine',
-    poster: buildExerciseMediaUrl('posters', 'lying-leg-curl-poster.svg'),
     description: 'Direct isolation of the hamstrings through knee flexion against constant resistance.'
   },
   {
@@ -761,7 +685,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Machine',
-    poster: buildExerciseMediaUrl('posters', 'leg-extension-poster.svg'),
     description: 'Isolates the quadriceps, especially rectus femoris and vastus medialis, during peak terminal knee extension.'
   },
   {
@@ -771,7 +694,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '4 sets x 8-12 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'barbell-hip-thrust-poster.svg'),
     description: 'The premier glute builder providing peak mechanical tension at horizontal hip extension.'
   },
   {
@@ -781,7 +703,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '4 sets x 12-15 reps',
     equipment: 'Machine',
-    poster: buildExerciseMediaUrl('posters', 'standing-calf-raise-poster.svg'),
     description: 'Targets the gastrocnemius of the calves with full ankle extension and plantarflexion stretch.'
   },
   {
@@ -791,7 +712,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 15-20 reps',
     equipment: 'Machine',
-    poster: buildExerciseMediaUrl('posters', 'seated-calf-raise-poster.svg'),
     description: 'Isolates the deeper soleus calf muscle with 90-degree bent knees.'
   },
   {
@@ -801,7 +721,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 10-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'goblet-squat-poster.svg'),
     description: 'Front-loaded squat with dumbbell or kettlebell against chest; ideal for quadriceps and mobility mechanics.'
   },
 
@@ -813,7 +732,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 8-10 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'barbell-bicep-curl-poster.svg'),
     description: 'Classic compound isolation for the biceps brachii using a straight or EZ-curl barbell.'
   },
   {
@@ -823,7 +741,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'incline-dumbbell-curl-poster.svg'),
     description: 'Positions upper arms behind the torso on an incline bench to target the long head of the biceps under maximum stretch.'
   },
   {
@@ -833,7 +750,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'preacher-curl-poster.svg'),
     description: 'Eliminates shoulder movement to isolate the short head and brachialis on an angled arm pad.'
   },
   {
@@ -843,7 +759,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Cables',
-    poster: buildExerciseMediaUrl('posters', 'cable-tricep-pushdown-poster.svg'),
     description: 'Standard triceps exercise using rope or straight bar attachment with strict elbow tuck.'
   },
   {
@@ -853,7 +768,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 8-10 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'skull-crushers-lying-triceps-extension-poster.svg'),
     description: 'Lying bench triceps extension targeting the long and lateral heads toward the forehead.'
   },
   {
@@ -863,7 +777,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Cables',
-    poster: buildExerciseMediaUrl('posters', 'overhead-cable-tricep-extension-poster.svg'),
     description: 'Overhead elbow extension that completely stretches and loads the triceps long head.'
   },
   {
@@ -873,7 +786,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '3 sets x 6-8 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'close-grip-bench-press-poster.svg'),
     description: 'Compound press with shoulder-width grip shifting primary mechanical load onto the triceps.'
   },
   {
@@ -883,7 +795,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 15-20 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'barbell-wrist-curl-poster.svg'),
     description: 'Wrist flexion exercise developing forearm flexors, forearm size, and crushing grip power.'
   },
   {
@@ -893,7 +804,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 10-12 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'reverse-barbell-curl-poster.svg'),
     description: 'Pronated overhand curl building the brachioradialis and forearm extensors.'
   },
   {
@@ -903,7 +813,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 45-60 sec',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'farmers-walk-poster.svg'),
     description: 'Heavy loaded carry challenging forearm grip, traps, and core trunk stabilization.'
   },
 
@@ -915,7 +824,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '4 sets x 5-8 reps',
     equipment: 'Barbell',
-    poster: buildExerciseMediaUrl('posters', 'overhead-barbell-press-poster.svg'),
     description: 'The premier overhead compound lift for front deltoids, upper chest, and shoulder stability.'
   },
   {
@@ -925,7 +833,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 8-10 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'arnold-press-poster.svg'),
     description: 'Rotational dumbbell press moving from supinated to pronated grip, activating all three deltoid heads.'
   },
   {
@@ -935,7 +842,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Cables',
-    poster: buildExerciseMediaUrl('posters', 'cable-lateral-raise-poster.svg'),
     description: 'Provides constant resistance across full arm abduction for side deltoid capped width.'
   },
   {
@@ -945,7 +851,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Cables',
-    poster: buildExerciseMediaUrl('posters', 'face-pulls-poster.svg'),
     description: 'Pulls rope to face with external rotation; bulletproofs rear delts, rhomboids, and rotator cuff.'
   },
   {
@@ -955,7 +860,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 12-15 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'rear-delt-dumbbell-fly-poster.svg'),
     description: 'Bent-over reverse fly isolating posterior deltoids and middle trapezius.'
   },
   {
@@ -965,7 +869,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 10-12 reps',
     equipment: 'Dumbbells',
-    poster: buildExerciseMediaUrl('posters', 'dumbbell-front-raise-poster.svg'),
     description: 'Raises dumbbells forward to shoulder height to isolate anterior front delts.'
   },
   {
@@ -975,7 +878,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 10-12 reps',
     equipment: 'Machine',
-    poster: buildExerciseMediaUrl('posters', 'machine-shoulder-press-poster.svg'),
     description: 'Guided overhead press pathway allowing safe, intense deltoid progressive overload.'
   },
 
@@ -987,7 +889,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 12-15 reps',
     equipment: 'Cables',
-    poster: buildExerciseMediaUrl('posters', 'cable-crunch-poster.svg'),
     description: 'Kneeling rope cable crunch allowing progressive weighted resistance on the rectus abdominis abs.'
   },
   {
@@ -997,8 +898,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '3 sets x 10-12 reps',
     equipment: 'Pull-up Bar',
-    video: buildExerciseMediaUrl('videos', 'leg-raises-video.webm'),
-    poster: buildExerciseMediaUrl('posters', 'hanging-leg-raise-poster.svg'),
     description: 'Hangs from bar and curls knees or toes to bar, strongly engaging lower abs and hip flexors.'
   },
   {
@@ -1008,7 +907,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Advanced',
     duration: '3 sets x 8-10 reps',
     equipment: 'Other',
-    poster: buildExerciseMediaUrl('posters', 'ab-wheel-rollout-poster.svg'),
     description: 'Anti-extension exercise forcing intense isometric bracing through the entire abdominal wall.'
   },
   {
@@ -1018,7 +916,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 12-15 reps each side',
     equipment: 'Cables',
-    poster: buildExerciseMediaUrl('posters', 'cable-woodchoppers-poster.svg'),
     description: 'Diagonal rotational cable pattern training the internal and external obliques and core rotation.'
   },
   {
@@ -1028,7 +925,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 20 reps',
     equipment: 'Bodyweight',
-    poster: buildExerciseMediaUrl('posters', 'bicycle-crunches-poster.svg'),
     description: 'Cross-body alternating crunch activating both rectus abdominis and rotational obliques.'
   },
   {
@@ -1038,7 +934,6 @@ export const exercises: Exercise[] = [
     difficulty: 'Beginner',
     duration: '3 sets x 30-45 sec each side',
     equipment: 'Bodyweight',
-    poster: buildExerciseMediaUrl('posters', 'side-plank-poster.svg'),
     description: 'Static lateral core stabilization targeting lateral obliques, transverse abdominis, and quadratus lumborum.'
   },
   {
@@ -1048,7 +943,8 @@ export const exercises: Exercise[] = [
     difficulty: 'Intermediate',
     duration: '3 sets x 12-15 reps',
     equipment: 'Bench',
-    poster: buildExerciseMediaUrl('posters', 'decline-bench-crunch-poster.svg'),
     description: 'Increased range of motion and gravitational overload for the upper and mid rectus abdominis abs.'
   }
 ];
+
+export const exercises: Exercise[] = catalog.map(entry => ({ ...entry, ...demonstration(entry.id) }));

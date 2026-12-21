@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { exercises, Exercise } from "@/data/exercises";
 import { Dumbbell, Clock } from "lucide-react";
-import { ExercisePoster } from "@/components/exercise/ExercisePoster";
+import { ExerciseVideoPlayer } from "@/components/exercise/ExerciseVideoPlayer";
 
 interface ExerciseModalProps {
   isOpen: boolean;
@@ -71,9 +71,9 @@ export const ExerciseModal = ({ isOpen, onClose, muscleGroup }: ExerciseModalPro
                 className="group relative overflow-hidden rounded-lg border border-border bg-card hover:border-primary/50 transition-all duration-300 p-4 space-y-3"
               >
                 {/* Video Thumbnail */}
-                {exercise.video && (
+                {exercise.poster && (
                   <div className="relative aspect-video rounded-md overflow-hidden bg-muted">
-                    <ExercisePoster exercise={exercise} />
+                    <ExerciseVideoPlayer compact exercise={exercise} />
                   </div>
                 )}
 

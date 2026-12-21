@@ -1,3 +1,4 @@
+import { resolveMovement } from "../../../supabase/functions/_shared/coachLookup";
 import { exercises, type Exercise } from '@/data/exercises';
 import type { Session } from '@/hooks/useWorkoutHistory';
 import type { WorkoutTemplate } from '@/data/workoutTemplates';
@@ -12,16 +13,17 @@ type Intent = 'progress' | 'skipped' | 'history' | 'replace' | 'shorten' | 'coun
 export function coachIntent(input: string): Intent | undefined {
   const q = input.toLowerCase().replace(/’/g, "'");
   if (/\b(add|log|track)\b.*\d+\s*[x×]\s*\d+/.test(q)) return;
+  if (/^(where|how (do|can) i|how to)\b.*\b(open|view|find|see|access|delete|edit|save|repeat)\b.*\b(workout history|workouts?|sessions?)\b/.test(q)) return;
   if (/\b(skip(ped)?|miss(ed)?)\b/.test(q) && /exercises?|training|sessions?|workouts?/.test(q)) return 'skipped';
   if (/(replace|swap|substitute|alternative)/.test(q) && /exercise|dumbbell|barbell|bodyweight|cable|instead|my plan/.test(q)) return 'replace';
   if (/(\d+\s*[- ]?min|shorten|condense)/.test(q) && /today|my (plan|workout|session)/.test(q)) return 'shorten';
   if (/consistent.*week|best training week|most (active|training) days/.test(q)) return 'consistent';
   if (/personal (best|record)|my (prs?\b|heaviest)/.test(q)) return 'records';
   if (/volume|tonnage/.test(q) && /my|week|month|lifted|did i/.test(q)) return 'volume';
-  if (/equipment/.test(q) && /my |do i|available|today/.test(q)) return 'equipment';
+  if (/equipment/.test(q) && /my (gym|plan|split|workout)|do i have|available|today/.test(q)) return 'equipment';
   if (/today/.test(q) && /planned|workout|training|split|plan|train/.test(q) && !/completed|did i|how many/.test(q)) return 'today';
   if (/how many (workouts|sessions)|workout count|times did i (train|work out)|workouts.*(complete|did i do)/.test(q)
-      && !/\b(should|recommend|can i|library|catalog|does fitbox|are there)\b/.test(q)) return 'count';
+      && !/\b(should|recommend|can i|library|catalog|does fitbox|are there|do you have)\b/.test(q)) return 'count';
   if (/\b(last|recent|previous|past|completed)\b.*\b(workouts?|sessions?)\b|my workout history/.test(q)) return 'history';
   if (/(progress|changed|improved|stronger|compare|how (much )?did i lift)/.test(q) && /\b(my|i|this week|month|last|lift|bench|squat|deadlift)\b/.test(q) && !/my workout (progress|summary)/.test(q)) return 'progress';
   if (/my (active|current|ongoing) (workout|session)|in my workout|my workout (summary|progress)|what (did i add|have i added)|how many (sets|reps|exercises) (have i|did i|are left)/.test(q) && !/\b(add .+ to|edit|save|finish|discard|start|delete|remove)\b/.test(q)) return 'active';
@@ -39,8 +41,8 @@ export type Answer = {
 };
 
 const normalized = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const catalog = (e: Entry) => exercises.find(x => x.id === e.exerciseId) ??
-  exercises.find(x => normalized(x.name) === normalized(e.exerciseName));
+const catalog = (e: Entry) => resolveMovement(e.exerciseName, e.exerciseId ?? undefined);
+const plannedId = (e: Day["exercises"][number]) => resolveMovement(e.name,e.id)?.id ?? normalized(e.name);
 const key = (e: Entry) => catalog(e)?.id ?? normalized(e.exerciseName);
 const date = (d: Date | string) => format(new Date(d), 'MMM d, yyyy');
 const monday = (d: Date) => startOfWeek(d, { weekStartsOn: 1 });
@@ -184,7 +186,7 @@ export function personalAnswer(input: string, intent: Intent, history: Session[]
       if (day.isRest) return;
       const dayKey = date(addDays(monday(now), i));
       const done = new Set(ordered.filter(s => date(s.startedAt) === dayKey).flatMap(s => s.exercises.map(key)));
-      const names = day.exercises.filter(e => !done.has(e.id)).map(e => e.name);
+      const names = day.exercises.filter(e => !done.has(plannedId(e))).map(e => e.name);
       if (names.length) missing.push((i === index ? 'Today, pending' : day.dayName) + ' · ' + names.join(', '));
     });
     return { text: (missing.join('\n') || 'No unlogged exercises through today.') +
@@ -209,8 +211,8 @@ export function personalAnswer(input: string, intent: Intent, history: Session[]
     if (!alt) return { text: 'No matching ' + gear + ' movement for ' + exercise.name + ' in the FitBox catalog.' };
     const replacement = { id: alt.id, name: alt.name, muscleGroup: alt.muscleGroup, equipment: alt.equipment };
     note = exercise.name + ' → ' + alt.name + '. Choose a new load for the different equipment.\n';
-    if (day && !day.isRest && day.exercises.some(e => e.id === exercise.id)) {
-      day = { ...day, exercises: day.exercises.map(e => e.id === exercise.id ? { ...e, ...replacement } : e) };
+    if (day && !day.isRest && day.exercises.some(e => plannedId(e) === exercise.id)) {
+      day = { ...day, exercises: day.exercises.map(e => plannedId(e) === exercise.id ? { ...e, ...replacement } : e) };
     } else {
       original = undefined;
       day = { dayId: 'alternative', dayName: '', title: alt.name, isRest: false, exercises: [{ ...replacement, sets: 3, reps: '8–10' }] };

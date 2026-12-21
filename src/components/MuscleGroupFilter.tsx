@@ -1,37 +1,14 @@
-import { Badge } from "@/components/ui/badge";
+import { exercises } from "@/data/exercises";
 
-interface MuscleGroupFilterProps {
+const groups = ["All",...new Set(exercises.map(e=>e.muscleGroup))];
+export function MuscleGroupFilter({selectedGroup,onGroupSelect}: {
   selectedGroup: string;
-  onGroupSelect: (group: string) => void;
+  onGroupSelect: (group:string)=>void;
+}) {
+  return <div role="group" aria-label="Target muscle group" className="flex flex-wrap gap-2">
+    {groups.map(group=><button type="button" key={group} aria-pressed={group===selectedGroup} onClick={()=>onGroupSelect(group)}
+      className="flex items-center gap-2 rounded-full border border-white/10 bg-card px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-blue-400 aria-pressed:bg-blue-600 aria-pressed:text-white">
+      {group}<span className="text-[11px] opacity-80">{group==="All"?exercises.length:exercises.filter(e=>e.muscleGroup===group).length}</span>
+    </button>)}
+  </div>;
 }
-
-const muscleGroups = [
-  { name: 'All', color: 'primary' },
-  { name: 'Chest', color: 'energetic-orange' },
-  { name: 'Back', color: 'fitness-green' },
-  { name: 'Legs', color: 'power-purple' },
-  { name: 'Arms', color: 'electric-blue' },
-  { name: 'Shoulders', color: 'accent' },
-  { name: 'Core', color: 'secondary' },
-];
-
-export const MuscleGroupFilter = ({ selectedGroup, onGroupSelect }: MuscleGroupFilterProps) => {
-  return (
-    <div className="flex flex-wrap gap-3 justify-center mb-8">
-      {muscleGroups.map((group) => (
-        <Badge
-          key={group.name}
-          variant={selectedGroup === group.name ? "default" : "outline"}
-          className={`cursor-pointer px-4 py-2 text-sm font-medium transition-all duration-300 hover:scale-105 ${
-            selectedGroup === group.name 
-              ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/30' 
-              : 'border-border/50 hover:border-primary/50 hover:bg-primary/10 hover:text-primary'
-          }`}
-          onClick={() => onGroupSelect(group.name)}
-        >
-          {group.name}
-        </Badge>
-      ))}
-    </div>
-  );
-};

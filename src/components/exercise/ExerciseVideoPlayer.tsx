@@ -1,261 +1,142 @@
-import { useEffect, useRef, useState, useCallback } from "react";
-import { Play, Pause, Volume2, VolumeX, Maximize2, Activity, Film } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useEffect, useRef, useState } from "react";
+import { Maximize2, Pause, Play, StepForward, RotateCcw } from "lucide-react";
 import type { Exercise } from "@/data/exercises";
-import { ExercisePoster } from "@/components/exercise/ExercisePoster";
-import { BiomechanicalVisualizer } from "@/components/exercise/BiomechanicalVisualizer";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { BiomechanicalVisualizer } from "./BiomechanicalVisualizer";
+import { cn } from "@/lib/utils";
 
-interface ExerciseVideoPlayerProps {
-  exercise: Pick<Exercise, "name" | "muscleGroup" | "poster" | "video"> &
-    Partial<Pick<Exercise, "equipment" | "difficulty" | "instructions" | "cues">>;
+interface Props {
+  exercise: Pick<Exercise, "name" | "muscleGroup" | "poster" | "video" | "mid" | "end">;
   className?: string;
-  autoPlay?: boolean;
-  loop?: boolean;
-  muted?: boolean;
-  modelGender?: "male" | "female";
-  viewAngle?: "front" | "side";
+  compact?: boolean;
+  paused?: boolean;
+  diagram?: { modelGender: "male" | "female"; viewAngle: "front" | "side"; close: () => void };
 }
 
-export const ExerciseVideoPlayer = ({
-  exercise,
-  className,
-  autoPlay = true,
-  loop = true,
-  muted = true,
-  modelGender = "male",
-  viewAngle = "front",
-}: ExerciseVideoPlayerProps) => {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+export function ExerciseVideoPlayer(props: Props) {
+  return <ErrorBoundary key={props.exercise.name + props.exercise.poster}
+    fallback={<img src={props.exercise.poster} loading="lazy" alt={props.exercise.name} className="h-full w-full object-contain"/>}>
+    <Demo {...props}/>
+  </ErrorBoundary>;
+}
 
-  const [showPoster, setShowPoster] = useState(true);
-  const [isPlaying, setIsPlaying] = useState(autoPlay);
-  const [isMuted, setIsMuted] = useState(muted);
-  const [videoFailed, setVideoFailed] = useState(false);
-  const [viewMode, setViewMode] = useState<"video" | "biomechanics">("video");
+function Demo({exercise, className, compact, paused, diagram}: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const movie = useRef<HTMLVideoElement>(null);
+  const [visible,setVisible] = useState(false);
+  const [reduced,setReduced] = useState(true);
+  const [manual,setManual] = useState<boolean>();
+  const [blocked,setBlocked] = useState(false);
+  const [failed,setFailed] = useState(false);
+  const [failedFrames,setFailedFrames] = useState<string[]>([]);
+  const [ready,setReady] = useState(false);
+  const [frame,setFrame] = useState(0);
+  const [slow,setSlow] = useState(false);
+  const {video,poster,mid,end,name} = exercise;
+  const frames = [poster,mid,end].filter((v):v is string=>!!v && !failedFrames.includes(v));
+  const position = frame < frames.length ? frame : 0;
+  const sequence = frames.length > 1;
+  const schematic = poster?.endsWith(".svg");
+  const moving = !!(video || sequence) && visible && !blocked && !failed && (manual ?? (!paused && !reduced));
+  const [loaded,setLoaded] = useState(false);
 
-  // Reset poster and fallback state when exercise changes
-  useEffect(() => {
-    setShowPoster(true);
-    setVideoFailed(false);
-    setViewMode("video");
-  }, [exercise.poster, exercise.video, exercise.name]);
-
-  // Handle HTML5 video autoplay & mute
-  useEffect(() => {
-    const video = videoRef.current;
-    if (video && autoPlay && viewMode === "video" && !videoFailed) {
-      video.muted = isMuted;
-      video.play().catch((err) => {
-        // Autoplay policy prevented playback; will wait for user interaction
-        console.warn("Autoplay notice:", err.message || err);
-        setIsPlaying(false);
-      });
-    }
-
-    return () => {
-      if (video) {
-        video.pause();
-      }
+  useEffect(()=>{
+    const target = box.current!;
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const preference = () => {setReduced(media.matches); setManual(undefined);};
+    preference();
+    media.addEventListener("change",preference);
+    let inside = !("IntersectionObserver" in window);
+    // Let the playback effect pause on cleanup. Pausing here can reject a
+    // pending play() before React has invalidated it during a rapid scroll.
+    const update = () => setVisible(inside && !document.hidden);
+    const observer = inside ? null : new IntersectionObserver(([entry])=>{
+      inside = entry.isIntersecting && entry.intersectionRatio >= 0.12;
+      update();
+    },{threshold:[0,0.12]});
+    observer?.observe(target);
+    update();
+    document.addEventListener("visibilitychange",update);
+    return ()=>{
+      media.removeEventListener("change",preference);
+      document.removeEventListener("visibilitychange",update);
+      observer?.disconnect();
     };
-  }, [exercise.video, autoPlay, isMuted, viewMode, videoFailed]);
-
-  const togglePlay = useCallback(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    if (video.paused) {
-      video.play().then(() => {
-        setIsPlaying(true);
-        setShowPoster(false);
-      }).catch((err) => {
-        console.warn("Play error:", err);
-      });
-    } else {
-      video.pause();
-      setIsPlaying(false);
+  },[]);
+  useEffect(()=>{setManual(undefined);},[paused]);
+  useEffect(()=>{
+    // A short delay avoids starting downloads for cards passed during a fast scroll.
+    if (!visible || diagram) {setLoaded(false); setReady(false); return;}
+    if (moving) {
+      const id = window.setTimeout(()=>setLoaded(true), compact ? 120 : 0);
+      return ()=>clearTimeout(id);
     }
-  }, []);
+  },[visible,moving,compact,diagram]);
+  useEffect(()=>{
+    const el = movie.current;
+    if (!el || !moving || !loaded || diagram) return;
+    let current = true;
+    el.muted = true;
+    el.playbackRate = slow ? 0.5 : 1;
+    void el.play().catch((error: unknown)=>{
+      if (!current || !el.isConnected || document.hidden) return;
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      el.pause();
+      setBlocked(true);
+      setReady(false);
+    });
+    return ()=>{current=false; el.pause();};
+  },[loaded,moving,slow,diagram]);
+  useEffect(()=>{
+    if (!moving || !loaded || !sequence || diagram) return;
+    const timer = window.setInterval(()=>setFrame(f=>(f+1)%frames.length),slow ? 3000 : 1500);
+    return ()=>clearInterval(timer);
+  },[loaded, moving, sequence, frames.length, slow, diagram]);
 
-  const toggleMute = useCallback(() => {
-    const video = videoRef.current;
-    if (video) {
-      video.muted = !video.muted;
-      setIsMuted(video.muted);
-    } else {
-      setIsMuted(!isMuted);
+  function toggle() {
+    if (failed) setFailed(false);
+    setBlocked(false);
+    setManual(!moving);
+    if (!moving) {
+      setLoaded(true);
+      // A previously blocked player needs play() inside the user gesture.
+      if (movie.current) void movie.current.play().catch(()=>{});
     }
-  }, [isMuted]);
-
-  const toggleFullscreen = useCallback(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    if (!document.fullscreenElement) {
-      container.requestFullscreen?.().catch((err) => console.warn(err));
-    } else {
-      document.exitFullscreen?.().catch((err) => console.warn(err));
-    }
-  }, []);
-
-  const handleVideoError = useCallback(() => {
-    console.warn(`Video playback issue for ${exercise.name}, falling back to Biomechanical visualizer.`);
-    setVideoFailed(true);
-    setViewMode("biomechanics");
-  }, [exercise.name]);
-
-  // If user selected Biomechanics mode or if video media failed, render BiomechanicalVisualizer
-  if (viewMode === "biomechanics" || videoFailed || !exercise.video) {
-    return (
-      <BiomechanicalVisualizer
-        exercise={exercise}
-        modelGender={modelGender}
-        viewAngle={viewAngle}
-        className={className}
-        onSwitchToVideo={() => {
-          setVideoFailed(false);
-          setViewMode("video");
-        }}
-        hasVideo={Boolean(exercise.video && !videoFailed)}
-      />
-    );
   }
-
-  const isYouTube = exercise.video.includes("youtube.com") || exercise.video.includes("youtu.be");
-
-  const getYouTubeEmbedUrl = (url: string) => {
-    let videoId = "";
-    if (url.includes("youtu.be/")) {
-      videoId = url.split("youtu.be/")[1]?.split("?")[0];
-    } else if (url.includes("youtube.com/watch")) {
-      const urlParams = new URLSearchParams(url.split("?")[1]);
-      videoId = urlParams.get("v") || "";
-    } else if (url.includes("youtube.com/embed/")) {
-      return url;
-    }
-    return videoId
-      ? `https://www.youtube.com/embed/${videoId}?autoplay=${autoPlay ? 1 : 0}&mute=${isMuted ? 1 : 0}&playsinline=1`
-      : url;
-  };
-
-  const isWebM = exercise.video.endsWith(".webm");
-
-  return (
-    <div
-      ref={containerRef}
-      className="group relative h-full w-full overflow-hidden bg-black select-none"
-    >
-      {/* Poster overlay before video starts */}
-      {showPoster && (
-        <div className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-300">
-          <ExercisePoster exercise={exercise} loading="eager" showPlayBadge={false} />
-        </div>
-      )}
-
-      {/* Top Controls Overlay: Mode Switcher & Model/Angle Badges */}
-      <div className="absolute top-3 inset-x-3 z-30 flex items-center justify-between opacity-90 transition-opacity duration-200 group-hover:opacity-100">
-        <div className="flex items-center gap-1.5">
-          <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white shadow-sm">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            HD PREVIEW
-          </span>
-          <span className="hidden sm:inline-flex px-2 py-0.5 rounded bg-black/50 backdrop-blur-md border border-white/10 text-[10px] font-semibold text-slate-300">
-            {modelGender.toUpperCase()} • {viewAngle.toUpperCase()}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setViewMode("biomechanics")}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/20 text-white text-xs font-semibold shadow-md transition-all hover:scale-105"
-        >
-          <Activity className="w-3.5 h-3.5 text-primary animate-pulse" />
-          <span>Biomechanics</span>
-        </button>
-      </div>
-
-      {/* Primary Video Element */}
-      {isYouTube ? (
-        <iframe
-          src={getYouTubeEmbedUrl(exercise.video)}
-          title={exercise.name}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-          className={cn("absolute inset-0 w-full h-full border-0", className)}
-          onLoad={() => setShowPoster(false)}
-          onError={handleVideoError}
-        />
-      ) : (
-        <video
-          ref={videoRef}
-          controls={false}
-          autoPlay={autoPlay}
-          loop={loop}
-          muted={isMuted}
-          playsInline
-          preload="auto"
-          className={cn("absolute inset-0 w-full h-full object-cover", className)}
-          onPlay={() => {
-            setShowPoster(false);
-            setIsPlaying(true);
-          }}
-          onPlaying={() => setShowPoster(false)}
-          onTimeUpdate={() => {
-            if (showPoster) setShowPoster(false);
-          }}
-          onError={handleVideoError}
-          onClick={togglePlay}
-        >
-          <source src={exercise.video} type={isWebM ? "video/webm" : "video/mp4"} />
-          {/* Fallback secondary source if filename ends in webm or mp4 */}
-          {isWebM && (
-            <source src={exercise.video.replace(/\.webm$/, ".mp4")} type="video/mp4" />
-          )}
-          {!isWebM && (
-            <source src={exercise.video.replace(/\.mp4$/, ".webm")} type="video/webm" />
-          )}
-        </video>
-      )}
-
-      {/* Floating Interactive Video Controls on Hover */}
-      {!isYouTube && (
-        <div className="absolute inset-x-0 bottom-0 z-30 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={togglePlay}
-              className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white backdrop-blur-sm transition-colors"
-              title={isPlaying ? "Pause" : "Play"}
-            >
-              {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleMute}
-              className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white backdrop-blur-sm transition-colors"
-              title={isMuted ? "Unmute" : "Mute"}
-            >
-              {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
-
-            <span className="text-[11px] font-medium text-white/80 uppercase tracking-wider pl-1">
-              {exercise.muscleGroup} • {exercise.equipment}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white backdrop-blur-sm transition-colors"
-              title="Fullscreen"
-            >
-              <Maximize2 className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
+  const label = failed ? "Retry" : moving ? "Pause" : "Play";
+  const control = "grid place-items-center rounded-full bg-slate-950/80 text-white border border-white/20 w-9 h-9 hover:bg-blue-600 focus-visible:ring-2 focus-visible:ring-white";
+  return <div ref={box} data-demo={name} className={cn("relative w-full aspect-video overflow-hidden bg-[#0b1019]",className)}>
+    {(diagram || !poster) && visible ? <BiomechanicalVisualizer exercise={exercise} modelGender={diagram?.modelGender}
+      viewAngle={diagram?.viewAngle} hasVideo={!!poster} onSwitchToVideo={diagram?.close}/> :
+      <>
+        {visible && frames.map((src,i)=> (i===0 || loaded || position===i) &&
+          <img key={src} src={src} alt={name + (end ? " · position "+(i+1) : " demonstration")}
+            loading="lazy" decoding="async" aria-hidden={position!==i || ready}
+            className={cn("absolute inset-0 w-full h-full object-contain motion-safe:transition-opacity motion-safe:duration-200",
+              schematic && "pb-11",
+              position===i && !ready ? "opacity-100" : "opacity-0")}
+            onError={()=>setFailedFrames(f=>f.includes(src) ? f : [...f,src])} />)}
+        {visible && video && loaded && !failed &&
+          <video ref={movie} src={video} aria-label={name+" demonstration"} autoPlay={moving} loop muted playsInline
+            preload="none" poster={frames[0]} className={cn("absolute inset-0 w-full h-full object-contain", !ready && "opacity-0")}
+            onPlaying={event=>{if (!moving) event.currentTarget.pause(); else setReady(true);}}
+            onError={()=>{setReady(false);setFailed(true);}}/>}
+        {(!poster || (!frames.length && !ready)) && <div className="absolute inset-0 grid place-items-center p-8 text-center text-sm bg-card">{name} · Preview unavailable</div>}
+        {sequence && <span className={cn("absolute left-2 rounded-md bg-black/70 text-[11px] font-medium text-white px-2 py-1", schematic ? "bottom-3" : "top-2")}>{position+1} / {frames.length}</span>}
+        {failed && <span role="status" className="absolute left-2 top-2 text-white bg-black/75 rounded px-2 py-1 text-xs">{frames.length ? "Video unavailable · Still image" : "Video unavailable"}</span>}
+        {poster && <div className="absolute z-10 bottom-2 right-2 flex gap-1.5 items-center">
+          {!compact && (video || sequence) && <button type="button" aria-label="Half speed" aria-pressed={slow}
+            onClick={()=>setSlow(v=>!v)} className={cn(control,"text-xs font-semibold")}>{slow?"½×":"1×"}</button>}
+          {sequence && <button type="button" className={control} aria-label={"Next position for "+name}
+            onClick={()=>{setManual(false);setFrame((position+1)%frames.length);}}><StepForward size={16}/></button>}
+          {(video || sequence) && <button type="button" aria-label={label+" "+name} title={label} className={control} onClick={toggle}>
+            {failed?<RotateCcw size={16}/>:moving?<Pause size={15} fill="currentColor"/>:<Play size={15} fill="currentColor"/>}
+          </button>}
+          {!compact && document.fullscreenEnabled && <button type="button" aria-label="Toggle fullscreen" className={control} onClick={()=>{
+            if (document.fullscreenElement) void document.exitFullscreen().catch(()=>{});
+            else void box.current?.requestFullscreen?.().catch(()=>{});
+          }}><Maximize2 size={16}/></button>}
+        </div>}
+      </>}
+  </div>;
+}

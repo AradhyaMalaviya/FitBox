@@ -45,6 +45,7 @@ supabase/.temp/
 
 # Video & Audio Pipeline Artifacts
 *.mp4
+!public/demos/*.mp4
 !artifacts/demo-video/*.mp4
 !artifacts/demo-video/*.gif
 *.wav

@@ -1,11 +1,14 @@
+import { matchesFor } from "./coachLookup.ts";
 import { privacyReply, sensitiveText } from "./chatPrivacy.ts";
 import { publicGuide } from "./publicGuide.ts";
 
 // Match a known route exactly. Never forward query strings, identifiers or arbitrary browser context.
-export function referenceFor(page: unknown) {
+export function referenceFor(page: unknown, question?: unknown) {
   const current = typeof page === "string" && /^\/[a-z/-]+$/.test(page)
     && publicGuide.split("\n").some(line => line.startsWith(page + " ")) ? page : "";
-  return publicGuide + (current ? "\nCurrent page: " + current : "");
+  const items = typeof question === "string" ? matchesFor(question) : [];
+  const details = items.length ? "\nRelevant FitBox entries: " + JSON.stringify(items) : "";
+  return publicGuide + details + (current ? "\nCurrent page: " + current : "");
 }
 
 // Emit only assistant text. Check complete lines, including credentials split across chunks.

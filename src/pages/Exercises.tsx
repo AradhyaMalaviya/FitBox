@@ -1,54 +1,76 @@
-import { useState, useMemo, useEffect } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useLayoutEffect, useMemo, useState } from "react";
+import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { MuscleGroupFilter } from "@/components/MuscleGroupFilter";
 import { ExerciseCard } from "@/components/ExerciseCard";
 import { exercises } from "@/data/exercises";
-import { getExerciseGroupFromDiagramId, getDisplayNameFromDiagramId } from "@/lib/muscleMapping";
+import { getExerciseGroupFromDiagramId } from "@/lib/muscleMapping";
 import { searchExercisesGuided } from "@/lib/services/semanticSearchService";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   Search,
-  Dumbbell,
   ArrowLeft,
   RotateCcw,
-  SlidersHorizontal,
-  ArrowUpDown,
   Sparkles,
   Compass,
 } from "lucide-react";
 
-const EQUIPMENT_OPTIONS = [
-  "All",
-  "Barbell",
-  "Dumbbells",
-  "Cables",
-  "Machine",
-  "Bodyweight",
-  "Bench",
-];
+const EQUIPMENT_OPTIONS = ["All", ...Array.from(new Set(exercises.map(e=>e.equipment))).sort()];
 
 const DIFFICULTY_OPTIONS = ["All", "Beginner", "Intermediate", "Advanced"];
 
-type SortOption = "name-asc" | "name-desc" | "diff-asc" | "diff-desc";
+type SortOption = "relevance" | "name-asc" | "name-desc" | "diff-asc" | "diff-desc";
 
 const Exercises = () => {
+  const navigate = useNavigate();
   const { muscleId } = useParams<{ muscleId?: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [urlParams, setSearchParams] = useSearchParams();
+  // Keep controlled inputs synchronous while the router commits its transition.
+  const routeFilters = useMemo(() => {
+    const params = new URLSearchParams(urlParams);
+    if (muscleId && !params.has("muscle")) params.set("muscle", muscleId);
+    return params;
+  }, [muscleId, urlParams]);
+  const [searchParams, setDraft] = useState(routeFilters);
+  useLayoutEffect(() => {
+    if (urlParams.toString() === new URLSearchParams(window.location.search).toString()) {
+      setDraft(routeFilters);
+    }
+  }, [routeFilters, urlParams]);
 
-  const urlMuscle = searchParams.get("muscle");
-  const urlEquipment = searchParams.get("equipment");
-  const urlDiff = searchParams.get("difficulty");
-  const urlQ = searchParams.get("q");
-  const urlSort = searchParams.get("sort") as SortOption | null;
-
-  const [selectedMuscleGroup, setSelectedMuscleGroup] = useState(urlMuscle || "All");
-  const [selectedEquipment, setSelectedEquipment] = useState(urlEquipment || "All");
-  const [selectedDifficulty, setSelectedDifficulty] = useState(urlDiff || "All");
-  const [searchTerm, setSearchTerm] = useState(urlQ || "");
-  const [sortBy, setSortBy] = useState<SortOption>(urlSort || "name-asc");
-  const [isSemanticMode, setIsSemanticMode] = useState(false);
+  // Keep the URL authoritative, including when the same route receives a new filter.
+  const option = (values: string[], value?: string | null) =>
+    values.find(item => item.toLowerCase() === value?.trim().toLowerCase());
+  const muscle = (value?: string | null) => option(exercises.map(e => e.muscleGroup), value)
+    ?? getExerciseGroupFromDiagramId(value ?? "");
+  const selectedMuscleGroup = muscle(searchParams.get("muscle")) || "All";
+  const selectedEquipment = option(EQUIPMENT_OPTIONS, searchParams.get("equipment")) || "All";
+  const selectedDifficulty = option(DIFFICULTY_OPTIONS, searchParams.get("difficulty")) || "All";
+  const searchTerm = searchParams.get("q") ?? "";
+  const isSemanticMode = searchParams.get("guided") === "1";
+  const ranked = isSemanticMode && !!searchTerm.trim();
+  const sortBy = (option(["name-asc", "name-desc", "diff-asc", "diff-desc"], searchParams.get("sort"))
+    ?? (ranked ? "relevance" : "name-asc")) as SortOption;
+  function change(key: string, value: string) {
+    const params = new URLSearchParams(searchParams);
+    if (!value || (key !== "q" && value === "All") || (key === "sort" && value === "relevance")) params.delete(key);
+    else params.set(key, value);
+    setDraft(params);
+    if (key === "muscle") navigate({pathname:"/exercises", search:params.toString()}, {replace:true});
+    else {
+      const query = new URLSearchParams(params);
+      if (muscleId && query.get("muscle") === muscleId) query.delete("muscle");
+      setSearchParams(query, {replace:true});
+    }
+  }
+  const setSelectedMuscleGroup = (v:string) => change("muscle",v);
+  const setSelectedEquipment = (v:string) => change("equipment",v);
+  const setSelectedDifficulty = (v:string) => change("difficulty",v);
+  const setSearchTerm = (v:string) => change("q",v);
+  const setSortBy = (v:string) => change("sort",v);
+  const setIsSemanticMode = (v:boolean) => change("guided",v?"1":"");
+  const paused = searchParams.get("paused") === "1";
 
   // Search the catalog with explicit exercise synonyms and movement constraints.
   const semanticResults = useMemo(() => {
@@ -57,7 +79,7 @@ const Exercises = () => {
       filterMuscle: selectedMuscleGroup,
       filterEquipment: selectedEquipment,
       filterDifficulty: selectedDifficulty,
-      limit: 12,
+      limit: exercises.length,
     });
   }, [isSemanticMode, searchTerm, selectedMuscleGroup, selectedEquipment, selectedDifficulty]);
 
@@ -74,34 +96,9 @@ const Exercises = () => {
     return map;
   }, [semanticResults]);
 
-  // Update selected muscle group when route parameter changes
-  useEffect(() => {
-    if (muscleId) {
-      const exerciseGroup = getExerciseGroupFromDiagramId(muscleId);
-      if (exerciseGroup) {
-        setSelectedMuscleGroup(exerciseGroup);
-      }
-    }
-  }, [muscleId]);
-
-  // Synchronize filter state with URL search parameters
-  useEffect(() => {
-    const params: Record<string, string> = {};
-    if (selectedMuscleGroup !== "All") params.muscle = selectedMuscleGroup;
-    if (selectedEquipment !== "All") params.equipment = selectedEquipment;
-    if (selectedDifficulty !== "All") params.difficulty = selectedDifficulty;
-    if (searchTerm.trim()) params.q = searchTerm.trim();
-    if (sortBy !== "name-asc") params.sort = sortBy;
-    setSearchParams(params, { replace: true });
-  }, [selectedMuscleGroup, selectedEquipment, selectedDifficulty, searchTerm, sortBy, setSearchParams]);
-
   const resetFilters = () => {
-    setSelectedMuscleGroup("All");
-    setSelectedEquipment("All");
-    setSelectedDifficulty("All");
-    setSearchTerm("");
-    setSortBy("name-asc");
-    setIsSemanticMode(false);
+    setDraft(new URLSearchParams(paused ? "paused=1" : ""));
+    navigate(paused ? "/exercises?paused=1" : "/exercises", {replace:true});
   };
 
   const hasActiveFilters =
@@ -114,11 +111,7 @@ const Exercises = () => {
 
   const filteredExercises = useMemo(() => {
     // Keep an unmatched guided query empty instead of silently changing search modes.
-    if (isSemanticMode && searchTerm.trim()) {
-      return (semanticResults || []).map((result) => result.exercise);
-    }
-
-    const filtered = exercises.filter((exercise) => {
+    const filtered = semanticResults ? semanticResults.map(result => result.exercise) : exercises.filter((exercise) => {
       // Muscle Group Filter
       const matchesGroup =
         selectedMuscleGroup === "All" ||
@@ -127,7 +120,7 @@ const Exercises = () => {
       // Equipment Filter
       const matchesEquipment =
         selectedEquipment === "All" ||
-        exercise.equipment.toLowerCase().includes(selectedEquipment.toLowerCase());
+        exercise.equipment === selectedEquipment;
 
       // Difficulty Filter
       const matchesDifficulty =
@@ -138,6 +131,7 @@ const Exercises = () => {
       const matchesSearch =
         !q ||
         exercise.name.toLowerCase().includes(q) ||
+        exercise.name.toLowerCase().replace(/[\s-]/g,"").includes(q.replace(/[\s-]/g,"") || q) ||
         exercise.muscleGroup.toLowerCase().includes(q) ||
         exercise.equipment.toLowerCase().includes(q) ||
         (exercise.description && exercise.description.toLowerCase().includes(q));
@@ -158,78 +152,43 @@ const Exercises = () => {
       if (sortBy === "diff-desc") return (difficultyWeight[b.difficulty] || 0) - (difficultyWeight[a.difficulty] || 0);
       return 0;
     });
-  }, [selectedMuscleGroup, selectedEquipment, selectedDifficulty, searchTerm, sortBy, semanticResults, isSemanticMode]);
+  }, [selectedMuscleGroup, selectedEquipment, selectedDifficulty, searchTerm, sortBy, semanticResults]);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
 
-      {/* Header Banner */}
-      <header className="py-8 px-6 border-b border-border/50 bg-card/30 backdrop-blur-sm">
+      <header className="border-b border-white/10 bg-gradient-to-br from-blue-500/10 via-card to-background px-4 sm:px-6 py-5">
         <div className="max-w-7xl mx-auto">
-          <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center text-sm text-muted-foreground hover:text-primary transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4 mr-1.5" />
-              Back to Dashboard
-            </Link>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Link to="/dashboard">
-                <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-                  <Compass className="w-3.5 h-3.5 text-primary" />
-                  Interactive Muscle Map
-                </Button>
-              </Link>
-              <Link to="/generator">
-                <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-                  <Sparkles className="w-3.5 h-3.5 text-primary" />
-                  Workout Generator
-                </Button>
-              </Link>
-              <Link to="/stretches">
-                <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-                  🧘 Stretches
-                </Button>
-              </Link>
-            </div>
+          <nav className="flex gap-x-5 gap-y-2 flex-wrap text-sm text-slate-300 mb-5">
+            <Link to="/dashboard" className="inline-flex items-center gap-1 hover:text-blue-300"><ArrowLeft size={16}/>Dashboard</Link>
+            <Link to="/dashboard" className="inline-flex gap-1 items-center sm:ml-auto hover:text-blue-300"><Compass size={16}/>Muscle map</Link>
+            <Link to="/generator" className="hover:text-blue-300">Workout generator</Link>
+            <Link to="/stretches" className="hover:text-blue-300">Stretches</Link>
+          </nav>
+          <div className="flex flex-wrap gap-3 items-center justify-between">
+            <h1 className="text-3xl md:text-4xl font-bold tracking-tight">Exercise Directory</h1>
+            <button type="button" aria-pressed={paused} className="text-sm font-medium text-blue-300 hover:underline"
+              onClick={()=>change("paused", paused ? "" : "1")}>{paused ? "Resume previews" : "Pause previews"}</button>
           </div>
-
-          <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-foreground">
-            Exercise Directory
-            {muscleId && (
-              <span className="text-xl md:text-3xl text-primary ml-3 font-normal">
-                • {getDisplayNameFromDiagramId(muscleId)}
-              </span>
-            )}
-          </h1>
-          <p className="text-base md:text-lg text-muted-foreground mt-2 max-w-2xl">
-            {muscleId
-              ? `Scientifically documented exercises targeting the ${getDisplayNameFromDiagramId(
-                  muscleId
-                ).toLowerCase()} with form guides and setup cues.`
-              : "Explore our full catalog of 96 strength and hypertrophy exercises across all major muscle groups."}
-          </p>
-
+          <p className="text-sm text-muted-foreground mt-2">Watch a rep or step through the positions. Open an exercise for setup and form tips.</p>
           {/* Search Bar */}
-          <div className="mt-6 max-w-2xl space-y-2.5">
+          <div className="mt-4 max-w-3xl space-y-2.5">
             <div className="relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
               <input
-                type="text"
+                aria-label="Search exercises" type="search"
                 placeholder={
                   isSemanticMode
-                    ? "Describe the muscle, equipment, or joint constraint you want..."
-                    : "Search exercises by name, muscle, barbell, dumbbells, cables..."
+                    ? "Describe a goal"
+                    : "Search exercises"
                 }
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className={`w-full px-4 py-3 pl-12 rounded-xl bg-background border transition-all text-foreground placeholder:text-muted-foreground text-sm outline-none ${
                   isSemanticMode
-                    ? "border-purple-500/60 focus:border-purple-400 focus:ring-2 focus:ring-purple-500/20 pr-36"
-                    : "border-border focus:border-primary focus:ring-2 focus:ring-primary/20 pr-32"
+                    ? "border-purple-500/60 focus:border-purple-400 focus:ring-2 focus:ring-purple-500/20 pr-28 sm:pr-36"
+                    : "border-border focus:border-primary focus:ring-2 focus:ring-primary/20 pr-28 sm:pr-36"
                 }`}
               />
               <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
@@ -237,7 +196,7 @@ const Exercises = () => {
                   <button
                     type="button"
                     onClick={() => setSearchTerm("")}
-                    className="px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
+                    className="hidden sm:inline px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
                   >
                     Clear
                   </button>
@@ -252,10 +211,10 @@ const Exercises = () => {
                       ? "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-sm border-0"
                       : "text-muted-foreground hover:text-foreground hover:border-purple-500/40"
                   }`}
-                  title="Toggle guided exercise search"
+                  aria-pressed={isSemanticMode} title="Toggle guided exercise search"
                 >
-                  <Sparkles className={`w-3.5 h-3.5 ${isSemanticMode ? "text-amber-300 animate-pulse" : "text-primary"}`} />
-                  <span className="font-semibold">{isSemanticMode ? "Guided ON" : "Guided Search"}</span>
+                  <Sparkles className={`w-3.5 h-3.5 ${isSemanticMode ? "text-amber-300 motion-safe:animate-pulse" : "text-primary"}`} />
+                  <span className="font-semibold">{isSemanticMode ? "Guided ON" : "Guided"}</span>
                 </Button>
               </div>
             </div>
@@ -298,117 +257,34 @@ const Exercises = () => {
       </header>
 
       {/* Directory & Filtering Section */}
-      <section className="py-8 px-4 sm:px-6">
-        <div className="max-w-7xl mx-auto space-y-6">
-          {/* Primary Muscle Group Filter */}
-          <div className="space-y-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block text-center">
-              Target Muscle Group
-            </span>
-            <MuscleGroupFilter
-              selectedGroup={selectedMuscleGroup}
-              onGroupSelect={setSelectedMuscleGroup}
-            />
+      <section className="pt-5 pb-28 px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto space-y-4">
+          <MuscleGroupFilter selectedGroup={selectedMuscleGroup} onGroupSelect={setSelectedMuscleGroup}/>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {[
+              {label:"Equipment",value:selectedEquipment,change:setSelectedEquipment,options:EQUIPMENT_OPTIONS},
+              {label:"Difficulty",value:selectedDifficulty,change:setSelectedDifficulty,options:DIFFICULTY_OPTIONS}
+            ].map(f=><select key={f.label} aria-label={f.label} value={f.value} onChange={e=>f.change(e.target.value)}
+              className="bg-card rounded-lg border border-white/15 p-2 min-w-0 max-w-full">
+              {f.options.map(opt=><option value={opt} key={opt}>{opt==="All"?f.label:opt}</option>)}
+            </select>)}
+            <select value={sortBy} aria-label="Sort exercises" onChange={e=>setSortBy(e.target.value as SortOption)}
+              className="rounded-lg bg-card border border-white/15 p-2">
+              {ranked && <option value="relevance">Best match</option>}
+              <option value="name-asc">Name (A–Z)</option>
+              <option value="name-desc">Name (Z–A)</option>
+              <option value="diff-asc">Difficulty (Easy first)</option>
+              <option value="diff-desc">Difficulty (Hard first)</option>
+            </select>
+            {hasActiveFilters && <button type="button" onClick={resetFilters} className="inline-flex items-center gap-1 text-blue-300"><RotateCcw size={14}/>Reset</button>}
+            <span role="status" className="ml-auto text-muted-foreground">{filteredExercises.length} of {exercises.length} exercises</span>
           </div>
-
-          {/* Secondary Filters Bar (Equipment & Difficulty) */}
-          <div className="p-4 rounded-2xl bg-card/60 border border-border/50 shadow-sm space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              {/* Equipment Row */}
-              <div className="space-y-1.5 flex-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Dumbbell className="w-3.5 h-3.5 text-primary" />
-                  Equipment
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {EQUIPMENT_OPTIONS.map((eq) => (
-                    <button
-                      key={eq}
-                      type="button"
-                      onClick={() => setSelectedEquipment(eq)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                        selectedEquipment === eq
-                          ? "bg-primary text-primary-foreground shadow-sm"
-                          : "bg-background border border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                      }`}
-                    >
-                      {eq}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Difficulty Row */}
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
-                  Difficulty
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {DIFFICULTY_OPTIONS.map((diff) => (
-                    <button
-                      key={diff}
-                      type="button"
-                      onClick={() => setSelectedDifficulty(diff)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                        selectedDifficulty === diff
-                          ? "bg-primary text-primary-foreground shadow-sm"
-                          : "bg-background border border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                      }`}
-                    >
-                      {diff}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Results count, Sort & Clear All */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border/40 text-xs">
-              <span className="text-muted-foreground">
-                Showing <strong className="text-foreground">{filteredExercises.length}</strong>{" "}
-                of <strong className="text-foreground">{exercises.length}</strong> exercises
-                {selectedMuscleGroup !== "All" && ` • ${selectedMuscleGroup}`}
-                {selectedEquipment !== "All" && ` • ${selectedEquipment}`}
-                {selectedDifficulty !== "All" && ` • ${selectedDifficulty}`}
-              </span>
-
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1.5">
-                  <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span className="text-muted-foreground">Sort:</span>
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as SortOption)}
-                    className="bg-background border border-border/60 rounded-md px-2 py-1 text-xs text-foreground focus:ring-1 focus:ring-primary focus:outline-none"
-                  >
-                    <option value="name-asc">Name (A–Z)</option>
-                    <option value="name-desc">Name (Z–A)</option>
-                    <option value="diff-asc">Difficulty (Easy first)</option>
-                    <option value="diff-desc">Difficulty (Hard first)</option>
-                  </select>
-                </div>
-
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="flex items-center gap-1 text-primary hover:underline font-semibold"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    Reset
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
           {/* Exercise Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pt-2">
-            {filteredExercises.map((exercise, index) => (
-              <div key={exercise.id} style={{ animationDelay: `${index * 0.05}s` }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 pt-2">
+            {filteredExercises.map((exercise) => (
+              <div key={exercise.id}>
                 <ExerciseCard
-                  exercise={exercise}
+                  exercise={exercise} paused={paused}
                   semanticMatch={isSemanticMode ? semanticScoresMap.get(exercise.id) : undefined}
                 />
               </div>
@@ -429,6 +305,7 @@ const Exercises = () => {
               </Button>
             </div>
           )}
+          <a href="/demos/credits.txt" target="_blank" rel="noreferrer" className="inline-block text-xs text-muted-foreground underline">Media credits and licenses</a>
         </div>
       </section>
     </div>

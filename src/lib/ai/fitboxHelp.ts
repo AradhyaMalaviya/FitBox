@@ -1,6 +1,6 @@
-import { catalogCounts, publicPages } from "@/data/projectKnowledge";
+import { catalogCounts, publicPages, publicSources } from "@/data/projectKnowledge";
 import type { ActiveWorkout } from "@/contexts/WorkoutContext";
-import { exercises } from "@/data/exercises";
+import { resolveMovement } from "../../../supabase/functions/_shared/coachLookup";
 import { privacyReply, sensitiveText } from "../../../supabase/functions/_shared/chatPrivacy";
 
 type Page = keyof typeof publicPages;
@@ -13,17 +13,19 @@ const topics: [RegExp, Page][] = [
   [/sign[ -]?(up|in)|log[ -]?in|register|create (?:an? )?account|join fitbox/, "/auth"],
   [/onboard|allerg|dietary preferences/, "/onboarding"],
   [/muscle map|body diagram|anatomy map|dashboard/, "/dashboard"],
-  [/exercise (library|directory|video)|browse exercise/, "/exercises"],
-  [/workout (library|templates?)|pre.?built workout/, "/workouts"],
-  [/routine library|multi.day|weekly routines?/, "/routines"],
-  [/workout generator|split builder/, "/generator"],
+  [/exercise (library|directory|video)|browse exercise|find (?:an |more )?exercises?|exercise (?:demo|instructions)/, "/exercises"],
+  [/workout (library|templates?)|pre.?built workout|favou?rite workouts?|custom workouts|saved workouts/, "/workouts"],
+  [/routine library|multi.day|weekly routines?|favou?rite routines?/, "/routines"],
+  [/split builder|weekly split|weekly plan/, "/split-builder"],
+  [/workout builder|build (?:a |my )?(?:custom )?workout|custom workout/, "/workout-builder"],
+  [/workout generator/, "/workout-generator"],
   [/generate (?:a |my )?workout/, "/generate-workout"],
-  [/workout history|previous workouts|guest history/, "/history"],
+  [/workout history|previous workouts|guest history|(?:repeat|rename|delete|correct|edit).*workout/, "/history"],
   [/save.*workout|finish.*workout|track.*workout|log.*(?:workout|sets)|workout tracker|start.*workout|guest (workout|history)/, "/workout/active"],
   [/nutrition questionnaire|set.*(?:diet|meal|nutrition) goal/, "/nutrition/questionnaire"],
-  [/roadmap|nutrition plan|meal plan/, "/nutrition/roadmap"],
+  [/roadmap|nutrition plan|meal plan|plan (?:my )?meals/, "/nutrition/roadmap"],
   [/nutrition|indian food/, "/nutrition"],
-  [/calculator|fitness tools/, "/tools"],
+  [/calculator|fitness tools|body fat tool|plate planner/, "/tools"],
   [/stretches|stretch library/, "/stretches"],
   [/articles?|training guides?/, "/articles"],
 ];
@@ -31,11 +33,11 @@ const topics: [RegExp, Page][] = [
 const aliases: Record<string, Page> = {
   "/active-workout": "/workout/active", "/gymbuddy": "/gymbuddy/discover",
   "/gymbuddy/profile": "/gymbuddy/setup", "/generate": "/generate-workout",
-  "/workout-generator": "/generator", "/split-builder": "/generator", "/workout-builder": "/generator",
   "/calculators": "/tools",
 };
 export function publicPage(pathname: string): Page | undefined {
   if (Object.prototype.hasOwnProperty.call(publicPages, pathname)) return pathname as Page;
+  if (pathname.startsWith("/history/")) return "/history";
   if (pathname.startsWith("/gymbuddy/chat/")) return "/gymbuddy/matches";
   if (/^\/exercises?\//.test(pathname)) return "/exercises";
   if (pathname.startsWith("/articles/")) return "/articles";
@@ -47,9 +49,17 @@ export function fitboxHelp(input: string, pathname: string, workout: ActiveWorko
   if (sensitiveText(input)) return privacyReply;
   const q = input.toLowerCase().trim().replace(/[?!.]+$/, "");
   const describe = (page: Page) => {
-    if (page === "/reset-password") return (guest ? "Open /auth. " : "Sign out to reach Sign In. ") + publicPages[page];
+    if (page === "/reset-password") return (guest ? "" : "Sign out to reach Sign In. ") + publicPages[page] + (guest ? "\nOpen /auth" : "");
     return publicPages[page] + "\nOpen " + page;
   };
+  if (/^(what is|tell me about|explain|describe|give me an overview of) (this |the )?(fitbox )?(app|project|website)$/.test(q)) {
+    return "FitBox lets you choose exercises on a muscle map, plan your week, track sets, explore Indian meals and find a gym partner. Start on the dashboard and pick a muscle.\nOpen /dashboard";
+  }
+  if (/how.*(?:compatibility|score|ranking)|gym.?buddy.*(?:algorithm|scoring)/.test(q) && /gym.?buddy|compatibility|match/.test(q) && !/file|source|code/.test(q)) {
+    return "GymBuddy compares your goals (30 points), experience (20), training split (20), training time (20) and location (10). Filtering narrows the list. A match still needs both members to choose Connect.\nOpen /gymbuddy/discover";
+  }
+  if (/where.*(?:workouts|splits|routines).*(?:stored|saved)|(?:sync|switch devices).*(?:workouts|splits|routines)/.test(q))
+    return "Custom workouts, favorites and weekly splits stay in this browser. Members can save completed sessions to their profile. Guests keep up to 20 completed workouts on this device.\nOpen /history";
   if (lastReply.includes("/gymbuddy/") && /^(?:and |then |what about |how (?:do|can) i )/.test(q)) {
     if (/\b(?:message|chat|invite|send|contact|meet)\b/.test(q)) return describe("/gymbuddy/matches");
     if (/\b(?:privacy|hide|visibility|private)\b/.test(q)) return describe("/gymbuddy/settings");
@@ -70,7 +80,7 @@ export function fitboxHelp(input: string, pathname: string, workout: ActiveWorko
     const done = sets.filter(s => s.completed);
     const lines = workout.exercises.map(e => {
       // Only display known catalog names. Never send local records to a provider.
-      const name = exercises.find(x => x.id === e.exerciseId || x.name === e.exerciseName)?.name ?? "Custom exercise";
+      const name = resolveMovement(e.exerciseName,e.exerciseId)?.name ?? "Custom exercise";
       return name + " — " + e.sets.map(s => (s.reps || "–") + " reps" + (s.weight ? " at " + s.weight + " kg" : "") + (s.completed ? " ✓" : "")).join(", ");
     });
     const count = workout.exercises.length;
@@ -87,10 +97,20 @@ export function fitboxHelp(input: string, pathname: string, workout: ActiveWorko
     const requested = Object.entries(catalogCounts).filter(([key]) => q.includes(key));
     if (requested.length) return requested.map(([label,n]) => n + " " + label).join(" · ");
   }
-  if (/\b(?:source|code|file|implement|architecture|database|built|framework|algorithm|schema|scoring|function|component|(?:tech|fitbox) stack)\b/.test(q)) {
+  if (/\b(?:source|code|files?|implement(?:ed)?|implementation|architecture|database|built|framework|algorithm|schema|scoring|function|components?|(?:tech|fitbox) stack)\b/.test(q)) {
     if (q.includes("gymbuddy") || q.includes("compatibility") || q.includes("filters"))
       return "GymBuddy search and filtering use src/lib/gymBuddyDiscovery.ts. The controls are in src/components/gymbuddy/GymBuddyFilters.tsx. Scoring is separate in src/lib/compatibilityScore.ts and compares goals, experience, split, time and location.";
     if (/stack|architecture|framework|built/.test(q)) return "FitBox uses React, TypeScript and Vite. Supabase supports accounts, saved workouts and live chat. Cloudflare Pages hosts the website.";
+    const sections: [RegExp, keyof typeof publicSources][] = [
+      [/auth|login|account|sign.in/, "accounts"], [/chat|coach|assistant/, "assistant"],
+      [/exercise|stretch|muscle/, "exercises"], [/routine|split|generator|template|builder/, "planning"],
+      [/workout|session|history/, "workouts"], [/food|diet|nutrition|meal/, "nutrition"],
+      [/calculator|tool/, "calculators"], [/article/, "articles"],
+    ];
+    const section = sections.find(([pattern]) => pattern.test(q))?.[1];
+    if (section && /where|files?|component|source/.test(q)) {
+      return "For " + section + ", start with these files.\n" + publicSources[section].map(f => "• src/" + f).join("\n");
+    }
     return null;
   }
   if (/\b(?:fitbox assistant|cloud coach|local trainer|project assistant|chatbots?)\b/.test(q) && /what|how|where|difference|work|guest/.test(q))
@@ -100,7 +120,7 @@ export function fitboxHelp(input: string, pathname: string, workout: ActiveWorko
   if (/^\/[\w/-]+$/.test(q) && publicPage(q)) return describe(publicPage(q)!);
   const topic = topics.find(([pattern]) => pattern.test(q))?.[1];
   if (!topic) return null;
-  if (/^(?:where|how (?:do|can|to|does|should)|open|show me (?:the|my)|take me|help|what is|what's|can i|i want to|find (?:a|my))\b/.test(q)
+  if (/^(?:where|how (?:do|can|to|does|should)|open|show me (?:the|my|a)|take me|help|what is|what's|can i|i want to|find (?:a|my)|tell me about|explain)\b/.test(q)
     || /fitbox|gym.?buddy|workout partner|training partner|forgot|password|onboarding|workout tracker|muscle map|workout library|routine library/.test(q))
     return describe(topic);
   return null;

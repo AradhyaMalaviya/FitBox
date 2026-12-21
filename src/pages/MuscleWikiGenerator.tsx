@@ -1,3 +1,4 @@
+import { PlanDemo } from '@/components/exercise/PlanDemo';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Header } from '@/components/Header';
@@ -604,7 +605,14 @@ export const MuscleWikiGenerator: React.FC = () => {
   // ==========================================
   const [manualTitle, setManualTitle] = useState('My Custom Workout');
   const [manualCategory, setManualCategory] = useState<'Hypertrophy' | 'Strength' | 'Cardio & HIIT' | 'Home & Calisthenics'>('Hypertrophy');
-  const [manualExercises, setManualExercises] = useState<ScheduledExercise[]>([
+  const [manualExercises, setManualExercises] = useState<ScheduledExercise[]>(() => {
+    const selected = exercises.find(ex => ex.id === location.state?.exerciseId);
+    if (activeMode === 'builder' && selected) {
+      const { id, name, equipment, muscleGroup, duration } = selected;
+      const [sets, reps] = duration.split(' x ');
+      return [{ id, name, equipment, muscleGroup, sets: parseInt(sets, 10) || 3, reps: reps || duration }];
+    }
+    return [
     {
       id: '2',
       name: 'Bench Press',
@@ -629,7 +637,8 @@ export const MuscleWikiGenerator: React.FC = () => {
       sets: 3,
       reps: '10-12 reps',
     },
-  ]);
+    ];
+  });
 
   const handleAddExerciseToManual = (ex: Exercise) => {
     const newEx: ScheduledExercise = {
@@ -1059,9 +1068,10 @@ export const MuscleWikiGenerator: React.FC = () => {
                     generatedStack.map((exercise, index) => (
                       <div
                         key={exercise.id}
-                        className="p-4 rounded-xl border border-border/50 bg-card/60 hover:border-primary/40 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                        className="p-4 rounded-xl border border-border/50 bg-card/60 hover:border-primary/40 transition-all flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-3"
                       >
-                        <div className="flex items-center gap-3">
+                        <PlanDemo name={exercise.name} muscleGroup={exercise.muscleGroup} />
+                        <div className="flex flex-1 items-center gap-3">
                           <span className="w-6 h-6 rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-bold flex items-center justify-center shrink-0">
                             {index + 1}
                           </span>
@@ -1394,9 +1404,10 @@ export const MuscleWikiGenerator: React.FC = () => {
                   {currentDay.exercises.map((exercise, exIndex) => (
                     <div
                       key={`${exercise.id}-${exIndex}`}
-                      className="p-4 rounded-xl border border-border/50 bg-background/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-border transition-all"
+                      className="p-4 rounded-xl border border-border/50 bg-background/50 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 hover:border-border transition-all"
                     >
-                      <div className="flex items-center gap-3">
+                      <PlanDemo name={exercise.name} muscleGroup={exercise.muscleGroup} />
+                      <div className="flex flex-1 items-center gap-3">
                         <span className="w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-bold flex items-center justify-center shrink-0">
                           {exIndex + 1}
                         </span>
@@ -1564,8 +1575,9 @@ export const MuscleWikiGenerator: React.FC = () => {
                 {manualExercises.map((ex, index) => (
                   <div
                     key={`${ex.id}-${index}`}
-                    className="p-4 rounded-xl border border-border/60 bg-background/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all hover:border-border"
+                    className="p-4 rounded-xl border border-border/60 bg-background/80 flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-4 transition-all hover:border-border"
                   >
+                    <PlanDemo name={ex.name} muscleGroup={ex.muscleGroup} />
                     {/* Index & Name */}
                     <div className="flex items-center gap-3 flex-1 min-w-0">
                       <div className="flex flex-col gap-0.5 shrink-0">
@@ -1605,7 +1617,7 @@ export const MuscleWikiGenerator: React.FC = () => {
                     </div>
 
                     {/* Sets & Reps Stepper */}
-                    <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                    <div className="flex flex-wrap items-center gap-3 max-w-full self-end sm:self-center">
                       {/* Sets */}
                       <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-lg border border-border/40">
                         <span className="text-[10px] uppercase font-bold text-muted-foreground px-1">Sets</span>
@@ -1628,10 +1640,13 @@ export const MuscleWikiGenerator: React.FC = () => {
 
                       {/* Reps */}
                       <select
+                        aria-label={"Target for " + ex.name}
                         value={ex.reps}
                         onChange={(e) => handleUpdateManualReps(index, e.target.value)}
                         className="bg-muted/60 border border-border/40 rounded-lg px-2 py-1.5 text-xs font-semibold text-foreground focus:outline-none"
                       >
+                        {!["4-6 reps","6-8 reps","8-10 reps","8-12 reps","12-15 reps","15-20 reps"].includes(ex.reps) &&
+                          <option value={ex.reps}>{ex.reps}</option>}
                         <option value="4-6 reps">4-6 (Strength)</option>
                         <option value="6-8 reps">6-8 (Heavy)</option>
                         <option value="8-10 reps">8-10 (Hypertrophy)</option>

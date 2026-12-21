@@ -8,6 +8,9 @@ export const publicPages = {
   "/workouts": "Choose a single workout template and select Start Workout to load exercises, sets and reps.",
   "/routines": "Choose a multi-day routine. Review the schedule and select a training day.",
   "/generate-workout": "Choose your level and body parts to build a workout from the exercise library.",
+  "/workout-builder": "Name your workout, add exercises and choose Save to My Workouts to keep a copy on this device.",
+  "/split-builder": "Pick a weekly template, select a day and adjust the exercises or mark a rest day. The split is saved in this browser.",
+  "/workout-generator": "Choose your muscles, equipment, goal and time to generate a single workout.",
   "/generator": "Use the workout generator to plan a training split around your schedule.",
   "/history": "Open Workout history from the dashboard to filter completed sessions by date or exercise. Open a session to correct sets, rename, repeat or delete it.",
   "/workout/active": "Start a workout, add exercises, record weight and reps, mark sets complete, then choose Finish and Finish & Save. An unfinished session stays in this browser for its owner. Guest history keeps up to 20 completed workouts locally. Sign in to save new workouts to your profile.",
@@ -21,6 +24,53 @@ export const publicPages = {
   "/gymbuddy/discover": "Search by name or area. Filter by goal, experience, workout split or time. Save a profile for later, Skip or Connect. Members match when both choose Connect. Guests see fictional partners and local demo matches.",
   "/gymbuddy/matches": "Open a match to chat or log a shared session. In chat choose Plan workout, enter a workout, meeting place and future date and time, then Add to message. Edit the draft and send it yourself. Demo messages stay on your device.",
   "/gymbuddy/settings": "Choose discoverability and profile visibility, then Save Changes. Delete Profile removes the GymBuddy profile while keeping the FitBox account."
+} as const;
+export const publicSources = {
+  "accounts": [
+    "pages/Auth.tsx",
+    "contexts/AuthContext.tsx",
+    "components/ProtectedRoute.tsx"
+  ],
+  "exercises": [
+    "data/exercises.ts",
+    "data/coachingCues.ts",
+    "pages/ExerciseDetail.tsx",
+    "data/stretches.ts"
+  ],
+  "workouts": [
+    "contexts/WorkoutContext.tsx",
+    "hooks/useWorkoutSave.ts",
+    "hooks/useWorkoutHistory.ts"
+  ],
+  "planning": [
+    "data/workoutTemplates.ts",
+    "lib/services/workoutRoutineService.ts",
+    "pages/MuscleWikiGenerator.tsx"
+  ],
+  "nutrition": [
+    "data/indianFoodDatabase.ts",
+    "pages/NutritionQuestionnaire.tsx",
+    "pages/NutritionRoadmap.tsx"
+  ],
+  "calculators": [
+    "pages/MuscleWikiTools.tsx",
+    "lib/muscleWikiCalculators.ts"
+  ],
+  "articles": [
+    "pages/Articles.tsx",
+    "data/fitnessArticles.ts"
+  ],
+  "assistant": [
+    "components/FitnessChat.tsx",
+    "lib/ai/personalCoach.ts",
+    "lib/ai/fitboxHelp.ts",
+    "lib/ai/toolCallingRouter.ts"
+  ],
+  "gymbuddy": [
+    "lib/gymBuddyDiscovery.ts",
+    "lib/compatibilityScore.ts",
+    "hooks/useGymBuddyChat.ts"
+  ]
 } as const;
 export const catalogCounts = {
   "exercises": 96,

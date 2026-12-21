@@ -97,3 +97,73 @@ test('edge checks verify members, separate guests and fail closed without a quot
   globalThis.fetch.mock.mockImplementation(async () => Response.json(null,{ status:503 }));
   assert.equal((await request(true)).status,503);
 });
+
+
+const { guideConversation: guide } = jiti('@/lib/ai/coachConversation');
+const { library: catalog } = jiti('../supabase/functions/_shared/coachLibrary.ts');
+const { suggestNames, matchesFor, resolveMovement } = jiti('../supabase/functions/_shared/coachLookup.ts');
+const { fitboxHelp: help } = jiti('@/lib/ai/fitboxHelp');
+
+test('every public entry is reachable, including both Face Pulls pages and movements unique to templates', () => {
+  for (const entry of catalog) {
+    const answer = guide(entry.name, entry.type === 'exercise' ? entry.path : undefined);
+    assert.equal(answer?.path, entry.path, entry.name);
+    assert.ok(answer.content.includes(entry.name),entry.name);
+    if (['exercise','movement','stretch'].includes(entry.type)) {
+      assert.ok(answer.content.includes(entry.steps), entry.name);
+      assert.ok(guide('How many sets?',answer.topic).content.includes(entry.dose.replace(' x ',' of ')),entry.name);
+      assert.ok(guide('Common mistakes',answer.topic).content.includes(entry.tip),entry.name);
+    }
+    if (!['routine','workout'].includes(entry.type)) continue;
+    const days = entry.type === 'routine' ? answer.suggestions : [undefined];
+    for (const day of days) {
+      const show = day ? guide(day,answer.topic) : answer;
+      assert.ok(show.content.includes(day ?? entry.name));
+      for (const move of show.suggestions.filter(s=>!days.includes(s) && !s.startsWith('Show '))) {
+        assert.ok(guide(move,show.topic)?.content.includes('Coach tip'),move);
+      }
+    }
+  }
+});
+
+test('coach remembers context and respects equipment, privacy, food tools and tracker commands', () => {
+  const first = guide('Plan a session');
+  const second = guide('No equipment',undefined,first.plan);
+  const third = guide('20 minutes',undefined,second.plan);
+  const plan = guide('Full body',undefined,third.plan);
+  assert.match(plan.content,/20 minutes/);
+  assert.match(plan.content,/Squats/);
+  const squat = guide('Squats', undefined, plan.plan, plan.schedule);
+  assert.equal(squat.draft, 'Add Squats 2x8');
+  assert.match(guide('How many sets?',squat.topic,undefined,squat.schedule).content,/2 sets of 8 reps/);
+  assert.match(guide('Make it easier',squat.topic).content,/chair/);
+  assert.equal(guide('Plank').draft,undefined);
+  assert.match(help('How does GymBuddy scoring work?', '/dashboard',null,true),/30 points/);
+  assert.equal(coachIntent('How do I see my workout history?'),undefined);
+  assert.doesNotMatch(plan.content,/bar|bench|dips|hanging/i);
+  assert.match(guide('3 days',guide('Show routines').topic).content,/Full Body 3-Day/);
+  assert.match(guide('bench vs dumbbell bench press').content,/Dumbbell Bench Press/);
+  assert.match(guide('How do I do RDL?').content,/Romanian/);
+  assert.equal(guide('What equipment?', '/exercise/26').path,'/exercise/26');
+  assert.match(guide('My shoulder hurts doing bench press').content,/Stop/);
+  assert.match(guide('Chest pain during sets').content,/emergency/);
+  assert.ok(suggestNames('bench').includes('Bench Press'));
+  assert.equal(matchesFor('how to do incline dumbbell bench press')[0].path,'/exercise/27');
+  for (const q of ['How much protein in 200g paneer?', 'Add bench 3x10', 'How has my bench press changed over the last month?', "Build a 30-minute version of today's planned workout.", 'How many workouts did I complete this month?']) assert.equal(guide(q),undefined,q);
+  assert.match(help('Which file handles nutrition?', '/dashboard', null,true),/NutritionRoadmap/);
+  assert.match(help('How do I plan meals in FitBox?', '/dashboard', null,true),/roadmap/);
+});
+
+
+test('template names win over recycled numeric IDs for summaries and plan edits', () => {
+  assert.equal(resolveMovement('Barbell Bench Press','1').id,'2');
+  assert.equal(resolveMovement('Hanging Leg Raise','90').id,'92');
+  assert.equal(resolveMovement('Kettlebell Swing','72').name,'Kettlebell Swing');
+  assert.equal(resolveMovement('Tricep Pushdowns','15').id,'77');
+  const legacy = structuredClone(split);
+  legacy.days[2].exercises[0] = {...bench, id:'1',name:'Barbell Bench Press'};
+  const updated = personalAnswer('Replace bench press with dumbbells', 'replace', [], legacy, undefined, now);
+  assert.ok(updated.preview.original);
+  assert.equal(updated.preview.workout.exercises[0].id,'26');
+  assert.match(guide('I have 20 minutes and no equipment').content,/Push-ups/);
+});

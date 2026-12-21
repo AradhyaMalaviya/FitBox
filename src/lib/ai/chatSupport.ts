@@ -52,3 +52,23 @@ export async function readCoachStream(body: ReadableStream<Uint8Array>, update: 
     await reader.cancel().catch(() => {});
   }
 }
+
+
+const titles: Record<string,string> = {
+  "/auth":"Sign in", "/dashboard":"Muscle map", "/workout/active":"Workout tracker", "/history":"Workout history",
+  "/workouts":"Workout library", "/routines":"Routine library", "/exercises":"Exercise library",
+  "/nutrition/roadmap":"Meal plan", "/nutrition/questionnaire":"Nutrition questionnaire",
+  "/gymbuddy/discover":"Find a partner", "/gymbuddy/matches":"GymBuddy matches", "/gymbuddy/settings":"GymBuddy settings",
+  "/gymbuddy/setup":"GymBuddy profile", "/workout-builder":"Workout builder", "/split-builder":"Split planner",
+};
+
+export function destination(path:string) {
+  if (path.startsWith("/exercise/")) return "View exercise";
+  if (path.startsWith("/articles/")) return "Read article";
+  if (path.startsWith("/workouts?")) return "View this workout";
+  if (path.startsWith("/routines?")) {
+    const day = new URLSearchParams(path.split("?")[1]).get("day");
+    return day ? "View " + day + " in routine" : "View this routine";
+  }
+  return titles[path] ?? "Open " + path.slice(1).replace(/[-/]/g," ");
+}

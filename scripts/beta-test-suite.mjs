@@ -236,8 +236,8 @@ await runTest("Mobile", "BottomTabBar: 5 navigation destinations with safe-area 
 
 await runTest("Mobile", "Project assistant launcher stays above the bottom navigation", () => {
   const assistant = fs.readFileSync(path.join(rootDir, "src/components/FitnessChat.tsx"), "utf8");
-  assert(assistant.includes("bottom-20 right-4 md:bottom-6"), "Launcher and chat panel clear the mobile bottom tab bar");
-  assert(assistant.includes("w-[calc(100vw_-_2rem)] max-w-sm"), "Chat panel fits narrow mobile viewports");
+  assert(assistant.includes("bottom-20 right-4 md:bottom-6"), "Launcher clears the mobile bottom tab bar");
+  assert(assistant.includes("fixed inset-x-0") && assistant.includes("sm:inset-auto") && assistant.includes("var(--chat-height,100dvh)"), "Chat panel fits narrow mobile viewports");
 });
 
 await runTest("Mobile", "Header & Safe Spacing: compact mobile header & body padding", () => {
