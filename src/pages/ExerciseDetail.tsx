@@ -1,3 +1,5 @@
+import { filmedDemos } from "@/data/filmedDemos";
+import { OnlineDemo } from "@/components/exercise/OnlineDemo";
 import { useWorkoutHistory, previousSets } from '@/hooks/useWorkoutHistory';
 import { useState, useMemo, useLayoutEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
@@ -177,7 +179,7 @@ function ExercisePage({exerciseId}: {exerciseId?: string}) {
           {/* Left Column: Video & Media & Cues */}
           <div className="lg:col-span-6 lg:col-start-1 lg:row-start-1 lg:row-span-2 space-y-5">
             {/* Video Box */}
-            <div className="relative w-full aspect-video bg-card rounded-2xl overflow-hidden border border-border shadow-xl">
+            <div className="relative w-full bg-card rounded-2xl overflow-hidden border border-border shadow-xl">
               <ErrorBoundary
                 fallback={
                   <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-destructive/10 to-transparent p-6 text-center">
@@ -189,15 +191,17 @@ function ExercisePage({exerciseId}: {exerciseId?: string}) {
                   </div>
                 }
               >
-                <ExerciseVideoPlayer
+                {filmedDemos[exercise.id] && !diagram ? (
+                  <OnlineDemo key={exercise.id} exercise={exercise} videoId={filmedDemos[exercise.id]} startWithGuide />
+                ) : <ExerciseVideoPlayer
                   exercise={exercise}
                   diagram={diagram ? {modelGender, viewAngle, close:()=>setDiagram(false)} : undefined}
-                />
+                />}
               </ErrorBoundary>
             </div>
 
             <div className="flex flex-wrap gap-2 items-center justify-between text-xs text-muted-foreground">
-              <span>{exercise.video ? "Video demonstration" : exercise.end ? "Position guide" : "Hold position"}</span>
+              <span>{filmedDemos[exercise.id] ? "Video and position guide" : exercise.video ? "Video demonstration" : exercise.end ? "Position guide" : "Hold position"}</span>
               <a className="underline" target="_blank" rel="noreferrer" href="/demos/credits.txt">Media credits</a>
               <button type="button" className="rounded-lg border border-border px-3 py-2 text-blue-300" onClick={()=>setDiagram(v=>!v)}>
                 {diagram ? "Show demonstration" : "Biomechanics diagram"}

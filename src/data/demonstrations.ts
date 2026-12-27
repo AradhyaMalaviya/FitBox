@@ -22,7 +22,7 @@ const assets: Record<string, {poster:string; video?:string; mid?:string; end?:st
   "21": {"poster":"21-start.svg","end":"21-end.svg"},
   "22": {"poster":"22-start.svg","end":"22-end.svg"},
   "23": {"poster":"23-start.webp","end":"23-end.webp"},
-  "24": {"poster":"24-start.webp","end":"24-end.webp"},
+  "24": {"poster":"24-gym.webp","video":"24-gym.mp4"},
   "25": {"poster":"25.webp","video":"25.mp4"},
   "26": {"poster":"26.webp","video":"26.mp4"},
   "27": {"poster":"27.webp","video":"27.mp4"},
@@ -84,10 +84,10 @@ const assets: Record<string, {poster:string; video?:string; mid?:string; end?:st
   "83": {"poster":"83-start.webp","end":"83-end.webp"},
   "84": {"poster":"84.webp","video":"84.mp4"},
   "85": {"poster":"85-start.webp","end":"85-end.webp"},
-  "86": {"poster":"86-start.webp","end":"86-end.webp"},
+  "86": {"poster":"86-gym.webp","video":"86-gym.mp4"},
   "87": {"poster":"56.webp","video":"56.mp4"},
   "88": {"poster":"88.webp","video":"88.mp4"},
-  "89": {"poster":"89-start.webp","end":"89-end.webp"},
+  "89": {"poster":"89-gym.webp","video":"89-gym.mp4"},
   "90": {"poster":"90.webp","video":"90.mp4"},
   "91": {"poster":"91-start.webp","end":"91-end.webp"},
   "92": {"poster":"92.webp","video":"/videos/leg-raises-video.webm"},
@@ -102,6 +102,14 @@ const assets: Record<string, {poster:string; video?:string; mid?:string; end?:st
 };
 
 const url = (path:string) => path.startsWith("/") ? path : "/demos/" + path;
+const extraDemos = new Set(["2", "10", "12", "13", "14", "26", "51", "56", "65", "74", "77", "84"]);
+
+export function extraDemonstration(id: string) {
+  if (extraDemos.has(id)) {
+    return { poster: url(id + "-gym.webp"), video: url(id + "-gym.mp4") };
+  }
+}
+
 export function demonstration(id:string) {
   if (!Object.prototype.hasOwnProperty.call(assets, id)) return {};
   const asset = assets[id];

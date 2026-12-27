@@ -47,7 +47,7 @@ const pages = {
   "/auth": "Use Sign In, Sign Up or Continue as Guest. Sign Up asks for email, full name, username and password. Confirm by email if prompted. Guests can come here to join.",
   "/reset-password": "Choose Forgot password? on Sign In, enter your email and open the latest emailed link. Enter the new password twice on the reset screen. Never paste the link into chat.",
   "/onboarding": "Choose your goal, diet, allergies, meals and training time. The dashboard has Start onboarding.",
-  "/exercises": "Browse exercises by muscle or equipment. Open a movement for its form instructions and available videos.",
+  "/exercises": "Filter by muscle, equipment or difficulty. Every exercise has a filmed demo. Watch opens a larger preview with arrows to browse results. YouTube only lists online demos, which also have local position guides. Open an exercise for instructions.",
   "/workouts": "Choose a single workout template and select Start Workout to load exercises, sets and reps.",
   "/routines": "Choose a multi-day routine. Review the schedule and select a training day.",
   "/generate-workout": "Choose your level and body parts to build a workout from the exercise library.",
